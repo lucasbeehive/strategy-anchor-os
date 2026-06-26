@@ -6,6 +6,24 @@ IDs válidos de fase: `0,1,2,3,4,5,6,7,8,9,10`. O validador (anchor-doctor) reje
 
 > **AUTO CAPTURE MODE:** os slash commands citados em cada fase ("Override opcional") são apenas atalhos manuais. No uso normal, o agente captura e registra automaticamente a partir da conversa — você não precisa rodá-los.
 
+## Por onde começar (modo inicial)
+
+Num projeto novo, o usuário cola o **Start Prompt** (ver `README.md`). O agente detecta o modo inicial e entra na fase correspondente — o usuário **não precisa escolher a fase manualmente**. Mapa:
+
+| Situação do usuário | Modo inicial | Fase de entrada |
+|---|---|---|
+| Perdido, ideia vaga | Brainstorm | 3 |
+| Informação solta para organizar | Contexto | 1 (Context Loading) |
+| Entender problema/público/mercado | Discovery | 2 |
+| Validar com fontes antes de decidir | Research | 4 |
+| Comparar caminhos estratégicos | Estratégia | 6 (Strategic Options) |
+| Perto de bater o martelo | Decisão | 7 |
+| Já decidiu, quer plano | Execução | 8 |
+| Revisar estratégia pronta | Auditoria | 9 |
+| Pasta vazia / nada ainda | Intake | 0 |
+
+Depois da primeira passada, o ciclo não é linear (ver "Ciclo" no fim).
+
 ---
 
 ## Fase 0 — Intake

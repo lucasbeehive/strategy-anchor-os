@@ -22,6 +22,8 @@ Ler (ou confirmar que já leu nesta sessão) os arquivos canônicos:
 
 Se algum estiver faltando: PARAR, alertar, apontar anchor-doctor (fail-closed).
 
+**Projeto novo (primeiro turno):** se os arquivos existem mas estão em estado inicial/placeholder (nenhuma decisão, hipótese ou contexto real registrado), o projeto está **vazio**. Não é fail-closed — é o ponto de partida. Trate o turno como **início de projeto** (geralmente disparado pelo Start Prompt do `README.md`): classifique o **modo inicial** (Brainstorm / Contexto / Discovery / Research / Estratégia / Decisão / Execução / Auditoria; vazio → Fase 0 Intake), faça no máximo 5 perguntas de calibração e registre o contexto inicial antes de seguir. Não invente estado que o usuário não deu.
+
 ## 2. CLASSIFY — classificar o input
 
 Classificar o prompt do usuário como uma ou mais categorias:

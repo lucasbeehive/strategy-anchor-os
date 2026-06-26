@@ -13,6 +13,18 @@ Em projetos longos com IA, a conversa não segura contexto: a IA esquece decisõ
 3. O sistema precisa sempre saber: onde está, em qual fase está, qual é o próximo passo.
 4. **Fail-closed:** se não conseguir provar o estado a partir dos arquivos, falha (alerta e bloqueia o avanço) em vez de improvisar.
 
+## Como começar um projeto novo (entry path)
+
+O caminho de entrada é o **Start Prompt** (texto pronto em `README.md`, seção "Como começar um novo projeto") — não um slash command. O usuário cria a pasta, instala, abre o Claude Code e cola o Start Prompt com três campos (Tema / Contexto inicial / Objetivo). O agente então:
+
+1. roda o ANCHOR LOOP e lê os arquivos canônicos; detecta se o projeto está **vazio**;
+2. classifica o **modo inicial** a partir da fala — Brainstorm (fase 3), Contexto (1), Discovery (2), Research (4), Estratégia (6), Decisão (7), Execução (8), Auditoria (9); pasta vazia → **Fase 0 (Intake)**;
+3. faz no máximo 5 perguntas de calibração (menos, se já houver contexto suficiente);
+4. registra automaticamente contexto, fase, hipóteses, dúvidas, próximos passos e o Turn Receipt;
+5. **não trata hipótese como decisão.**
+
+O usuário **não precisa conhecer as fases antes de começar** — a classificação do modo inicial é trabalho do agente. `/anchor-start` é apenas um atalho opcional que carrega esse mesmo fluxo.
+
 ## Como funciona (resumo)
 
 - **AUTO CAPTURE MODE é o fluxo padrão:** o usuário conversa em linguagem natural e o agente detecta e registra decisões, hipóteses, evidências, mudanças de direção e ações sozinho — sem o usuário precisar lembrar de slash command. Os comandos `/anchor-*` são apenas overrides manuais / emergência.
