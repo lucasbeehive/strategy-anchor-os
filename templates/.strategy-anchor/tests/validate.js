@@ -337,6 +337,26 @@ if (dlog) {
 }
 
 // ---------------------------------------------------------------------------
+// 13. Turn Update Gate (checagem LEVE — só WARN, nunca FAIL aqui).
+//     O fail-closed do gate é responsabilidade do Stop hook. Aqui só avisamos se
+//     runtime/current_turn.json ficou marcado requires_update=true velho demais
+//     (turno estratégico possivelmente não fechado).
+// ---------------------------------------------------------------------------
+const TURN_STALE_MS = 24 * 60 * 60 * 1000; // 24h
+const ctPath = path.join(SA, 'runtime', 'current_turn.json');
+if (fs.existsSync(ctPath)) {
+  let turn = null;
+  try { turn = JSON.parse(fs.readFileSync(ctPath, 'utf8')); }
+  catch (e) { warn('runtime/current_turn.json ilegível (JSON inválido) — o gate roda no Stop hook, não aqui.'); }
+  if (turn && turn.requires_update === true) {
+    const ts = typeof turn.timestamp_ms === 'number' ? turn.timestamp_ms : Date.parse(turn.timestamp || '');
+    if (ts && (Date.now() - ts) > TURN_STALE_MS) {
+      warn('Turn Update Gate: current_turn.json com requires_update=true há mais de 24h — turno estratégico possivelmente sem fechamento (quem bloqueia é o Stop hook).');
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Relatório
 // ---------------------------------------------------------------------------
 const result = {

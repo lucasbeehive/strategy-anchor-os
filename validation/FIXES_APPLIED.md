@@ -41,6 +41,22 @@ Endurecido de validador "de forma" para validador fail-closed com consistência 
 ## Segurança / repo público
 - `.gitignore`: passa a ignorar `validation/codex_outputs/` inteiro (`.txt` e `.err` — os `.err` continham metadados de sessão/MCP), `codex_prompts/` e `codex_runner.log`.
 
+## Iteração 2 — Turn Update Gate (2026-06-25)
+Nova trava determinística de disciplina por turno (o anchor-doctor valida estado; o gate valida que um turno estratégico produziu atualização). Fecha a lacuna: agente responde algo estratégico sem registrar e o doctor passa porque o estado anterior ainda fecha.
+
+- `hooks/_lib.js`: novas funções `classifyPrompt` (heurística de sinais estratégicos, normalizando acentos), `recordTurn` (grava `runtime/current_turn.json` com timestamp/hash/resumo/classificação), `readCurrentTurn`, `anyCanonUpdatedAfter` (compara mtime dos 13 canônicos + `adr/*.md` contra o timestamp do prompt), e a lista `CANON_FOR_GATE`.
+- `hooks/user_prompt_submit.js`: passa a ler o `prompt` do stdin JSON e chamar `recordTurn` (abre o gate). Mantém a injeção de contexto + doctor. Fail-soft.
+- `hooks/stop.js`: após o check do doctor, adiciona o gate — se `requires_update=true` e nenhum canônico foi tocado após o timestamp, exit 2 com a mensagem do TURN UPDATE GATE. Loop guard (`stop_hook_active`) preservado.
+- `hooks/nochange.js` (novo): marca `current_turn.json` com `requires_update=false` + motivo e registra o turno em `audits/AUDIT_LOG.md`. Backing do comando.
+- `.claude/commands/anchor-nochange.md` (novo): comando para turnos legitimamente exploratórios; proíbe uso para decisão/hipótese/evidência/mudança de direção.
+- `tests/validate.js`: seção 13 (WARN-only) — avisa se `current_turn.json` ficou `requires_update=true` há >24h. Nunca FAIL aqui; JSON inválido vira WARN.
+- `tests/test_turn_gate.js` (novo): teste negativo (Stop exit 2) e positivo (Stop exit 0) rodando o hook real contra uma instalação.
+- `runtime/README.md` (novo): documenta que `runtime/` é estado efêmero, não canônico.
+- `.gitignore`: ignora `**/runtime/current_turn.json` (runtime, não versionar).
+- Docs: METHOD, ANCHOR_LOOP, OPERATING_RULES (regras 25-30), VALIDATION_PROTOCOL, README e CLAUDE.md atualizados explicando doctor (estado) vs gate (disciplina por turno) e que o Stop agora bloqueia nos dois casos.
+
+Não quebra o instalador: os arquivos novos entram pelo walk normal; nenhum hook do usuário é sobrescrito; reinstalar continua idempotente.
+
 ## Revalidação (tudo verde)
 - `validate.js` no template: **exit 0**.
 - Instalação limpa nova: **exit 0**, validador embarcado idêntico ao template.

@@ -14,7 +14,15 @@
 - DECISION_LOG.md: decisões têm id e status válido; nenhuma decisão `accepted` sem ADR correspondente, com `Status: accepted` e que pertença àquela decisão;
 - nenhuma hipótese listada simultaneamente como decisão sem ADR;
 - consistência cruzada: fase de STATE.md = CURRENT_PHASE.md; hipótese `rejeitada` consta em REJECTED.md; decisão `superseded` nomeia sucessora existente; fora da Fase 0, Problem/Mandate não é placeholder.
+- Turn Update Gate (só WARN aqui): se `runtime/current_turn.json` ficou `requires_update=true` velho demais (>24h), avisa. O fail-closed do gate é no Stop hook, não aqui.
 Exit 0 = OK, 1 = warnings, 2 = fail-closed.
+
+#### Turn Update Gate (trava por turno, no Stop hook)
+Além do anchor-doctor (que valida ESTADO), existe a trava de DISCIPLINA POR TURNO:
+- `UserPromptSubmit` grava `runtime/current_turn.json` com classificação heurística (`requires_update`).
+- `Stop` falha fechado (exit 2) se o turno foi classificado como estratégico e NENHUM arquivo canônico foi tocado depois do timestamp do prompt.
+- `/anchor-nochange` é a válvula para turnos legitimamente sem mudança (libera o gate + rastro em AUDIT_LOG).
+Testes do gate: `node .strategy-anchor/tests/test_turn_gate.js --root <instalação>` (negativo deve dar exit 2, positivo exit 0).
 
 ### 2. Auditoria multiagente Claude (10 auditores)
 Cada subagente audita um ângulo e dá nota 0-10 + o que quebra + teste para quebrar + recomendações:
@@ -43,6 +51,7 @@ Instalar em pasta nova, simular projeto "Produto DOC", rodar Discovery, registra
 - Detecta decisão substituída: PASS
 - Sabe a fase atual: PASS
 - Atualiza NEXT_ACTIONS.md: PASS
+- Turn Update Gate bloqueia turno estratégico sem atualização (Stop exit 2): PASS
 - Atualiza HANDOFF.md: PASS
 - RESEARCH_INDEX.md com fonte/origem: PASS
 - Instala em pasta aleatória: PASS

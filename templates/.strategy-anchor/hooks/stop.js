@@ -26,6 +26,26 @@ try {
     );
     process.exit(2);
   }
+
+  // TURN UPDATE GATE (fechamento): se o prompt deste turno foi classificado como
+  // estratégico (requires_update=true) e NENHUM arquivo canônico foi tocado depois
+  // do timestamp do prompt, falha fechado. O agente deve registrar nos arquivos ou
+  // marcar explicitamente o turno como exploratório (/anchor-nochange).
+  const turn = lib.readCurrentTurn(root);
+  if (turn && turn.requires_update === true) {
+    const since = typeof turn.timestamp_ms === 'number'
+      ? turn.timestamp_ms
+      : (Date.parse(turn.timestamp || '') || 0);
+    const updated = lib.anyCanonUpdatedAfter(root, since);
+    if (!updated) {
+      process.stderr.write(
+        'TURN UPDATE GATE: este prompt parece estratégico, mas nenhum arquivo canônico foi atualizado. ' +
+        'Atualize os arquivos relevantes ou registre explicitamente que foi uma pergunta exploratória ' +
+        '(use /anchor-nochange).\n'
+      );
+      process.exit(2);
+    }
+  }
 } catch (e) {
   // fail-soft
 }

@@ -71,6 +71,8 @@ Regras duras aplicáveis: ver `OPERATING_RULES.md` (decisão sem registro não e
 
 Só responder depois de atualizar os arquivos certos OU justificar explicitamente por que nenhum precisou mudar (ex: pergunta exploratória pura). Na resposta, dizer o que foi registrado e onde.
 
+> **Turn Update Gate (trava determinística):** ao receber o prompt, o hook `UserPromptSubmit` grava `runtime/current_turn.json` com uma classificação heurística (`requires_update`). Se o prompt parecer estratégico e, ao fim do turno, NENHUM arquivo canônico tiver sido tocado, o hook `Stop` falha fechado (exit 2). Conserte registrando nos arquivos. Se o turno realmente não exige mudança (pergunta exploratória / comando técnico), rode `/anchor-nochange` para liberar o gate — nunca para decisão, hipótese, evidência ou mudança de direção.
+
 ## 6. CHECKPOINT — registrar a passagem
 
 Quando relevante, registrar a mudança em `CONTEXT_LEDGER.md` (mudança de contexto/estado) ou `audits/AUDIT_LOG.md` (checagem/auditoria). Se houve mudança estratégica, atualizar `HANDOFF.md`.

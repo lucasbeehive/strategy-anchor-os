@@ -2,9 +2,23 @@
 
 **Data:** 2026-06-26
 **Iteração:** 1 (build → validação multiagente → correções → revalidação).
+**Iteração:** 2 (2026-06-25 — adição do Turn Update Gate, revalidado).
 
 ## Resultado
 **PASS.** Pronto para versionar no GitHub.
+
+## Iteração 2 — Turn Update Gate (2026-06-25)
+Trava determinística de DISCIPLINA POR TURNO, complementar ao anchor-doctor (que valida ESTADO).
+- `UserPromptSubmit` grava `runtime/current_turn.json` com classificação heurística (`requires_update`).
+- `Stop` falha fechado (exit 2) se o turno é estratégico e nenhum arquivo canônico foi tocado após o timestamp do prompt.
+- `/anchor-nochange` + `hooks/nochange.js`: válvula para turnos legitimamente sem mudança (libera o gate + rastro em AUDIT_LOG).
+- `validate.js`: só WARN se o gate ficar pendente >24h (o bloqueio é no Stop).
+
+Revalidação (tudo verde):
+- template doctor: exit 0; instalação limpa: exit 0.
+- `tests/test_turn_gate.js`: negativo exit 2, positivo exit 0 (2 PASS / 0 FAIL).
+- Fluxo end-to-end real: prompt estratégico → Stop exit 2; prompt exploratório → Stop exit 0; `/anchor-nochange` libera (exit 0).
+- Compatibilidade do instalador preservada: idempotente, hooks do usuário + `permissions` intactos, sem duplicar hooks.
 
 ## O que rodou
 - anchor-doctor no template e em instalação limpa: exit 0.

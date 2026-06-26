@@ -16,6 +16,7 @@ Quem usa o Claude Code para marketing, produto, GTM, comercial, growth, operaç�
 - **Decisões com rastro (ADR).** Decisão aceita exige um ADR; ADR aceito é imutável; mudar de ideia cria um novo que marca o antigo como `superseded`.
 - **Hipótese ≠ decisão.** Hipóteses têm Status (`aberta` / `em teste` / `confirmada` / `rejeitada`). O que foi rejeitado não some — vai pro cemitério com motivo.
 - **Fail-closed de verdade.** Um validador (`anchor-doctor`) checa invariantes e sai com erro se o estado não fecha. Os hooks do Claude Code injetam esse estado a cada sessão/prompt e bloqueiam o fim do turno se algo quebrou.
+- **Turn Update Gate.** Trava de disciplina por turno: se você manda um prompt estratégico e o turno fecha sem tocar nenhum arquivo canônico, o `Stop` hook falha fechado (exit 2). Fecha a brecha de "responder estratégia sem registrar". Turno de verdade exploratório? `/anchor-nochange` libera e deixa rastro.
 
 ## Instalação
 
@@ -50,6 +51,7 @@ Abra a pasta no Claude Code. Todo início de sessão o hook injeta o estado atua
 | `/anchor-research` | registrar evidência com fonte/origem |
 | `/anchor-phase` | avançar de fase com critério |
 | `/anchor-handoff` | ritual de fim de sessão (escreve o HANDOFF) |
+| `/anchor-nochange` | marcar um turno como exploratório/sem mudança (libera o Turn Update Gate) |
 
 Rode o validador a qualquer momento:
 
@@ -64,6 +66,10 @@ node .strategy-anchor/tests/validate.js
 - **Validar (determinístico, sem LLM):** o `anchor-doctor` lê os arquivos e checa forma/existência/consistência. Quebrou invariante → exit 2.
 
 Essa separação é a robustez: o validador olha o **estado real dos arquivos**, que o modelo pode não enxergar direito. Detalhe em [`templates/.strategy-anchor/system/METHOD.md`](templates/.strategy-anchor/system/METHOD.md).
+
+Duas travas distintas, propositalmente:
+- **anchor-doctor** valida o **estado** (arquivos existem, forma certa, consistência cruzada).
+- **Turn Update Gate** valida a **disciplina por turno**: prompt estratégico tem que produzir atualização em arquivo canônico, senão o `Stop` veta (exit 2). Heurística simples no `UserPromptSubmit` grava `runtime/current_turn.json`; o `Stop` compara o timestamp do prompt com a data de modificação dos arquivos canônicos.
 
 ### Fases (0-10)
 Intake → Context Loading → Discovery → Brainstorm → Research → Hypothesis Mapping → Strategic Options → Decision → Execution Plan → Audit → Handoff/Resume.
@@ -81,11 +87,12 @@ A cada prompt estratégico: **LOAD → CLASSIFY → CHECK DRIFT → UPDATE → R
   hypotheses/  HYPOTHESES.md, RULES.md, REJECTED.md
   research/    RESEARCH_INDEX.md + raw/
   brainstorm/, execution/, handoffs/, audits/
+  runtime/     current_turn.json (estado efêmero do Turn Update Gate)
   templates/   modelos de ADR, hipótese, handoff...
-  tests/       validate.js (o anchor-doctor)
-  hooks/       SessionStart, UserPromptSubmit, PreCompact, Stop
+  tests/       validate.js (anchor-doctor) + test_turn_gate.js
+  hooks/       SessionStart, UserPromptSubmit, PreCompact, Stop, nochange
 .claude/
-  commands/    os 8 comandos /anchor-*
+  commands/    os 9 comandos /anchor-*
   settings.json (hooks)
 CLAUDE.md      roteador curto + contrato do loop
 ```

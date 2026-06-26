@@ -56,7 +56,14 @@
 23. Se o agente não consegue dizer a fase atual a partir dos arquivos, isso é uma falha de estado: rodar `/anchor-load` e reconstruir, não adivinhar.
 24. Se a validação do método não passa (anchor-doctor exit != 0), o estado é considerado quebrado até ser consertado.
 
+## Turn Update Gate (disciplina por turno)
+
+25. **anchor-doctor valida ESTADO; o Turn Update Gate valida DISCIPLINA POR TURNO.** O doctor pode passar num turno em que nada mudou (o estado velho ainda fecha). O gate fecha essa lacuna.
+26. A cada prompt, o hook `UserPromptSubmit` grava `runtime/current_turn.json` com a classificação heurística (`requires_update`). Se o prompt parece estratégico (sinais: decisão, hipótese, evidência, pesquisa, mudança de direção, plano, próximo passo, "vamos fazer", "decidimos", "muda", produto, marketing, comercial, operação, GTM, DOC...), o turno DEVE tocar ao menos um arquivo canônico.
+27. Se um turno estratégico fecha sem tocar nenhum canônico, o hook `Stop` falha fechado (exit 2). Conserte registrando no arquivo certo.
+28. Se o turno realmente não exige mudança (pergunta exploratória / comando técnico), rode `/anchor-nochange` para liberar o gate (marca `requires_update=false` e deixa rastro em `audits/AUDIT_LOG.md`). **NUNCA** use `/anchor-nochange` para decisão, hipótese, evidência ou mudança de direção — isso seria burlar a trava.
+
 ## Anti-burocracia (contrapeso honesto)
 
-25. Registro é obrigatório, mas conciso. ADR cabe em 1 página. Hipótese cabe em poucas linhas. STATE é um snapshot, não um relatório. Se o registro está virando trabalho maior que a decisão, simplifique o registro, não abandone a regra.
-26. Para input trivial e não-estratégico (ex: "reformata isso", "resume esse parágrafo"), o loop completo não é obrigatório. O loop é para inputs estratégicos: contexto novo, decisão, hipótese, evidência, mudança de direção.
+29. Registro é obrigatório, mas conciso. ADR cabe em 1 página. Hipótese cabe em poucas linhas. STATE é um snapshot, não um relatório. Se o registro está virando trabalho maior que a decisão, simplifique o registro, não abandone a regra.
+30. Para input trivial e não-estratégico (ex: "reformata isso", "resume esse parágrafo"), o loop completo não é obrigatório. O loop é para inputs estratégicos: contexto novo, decisão, hipótese, evidência, mudança de direção. Se a heurística do gate marcar como estratégico um turno que de fato não exige mudança, `/anchor-nochange` é a válvula honesta — não force registro vazio só para satisfazer a máquina.

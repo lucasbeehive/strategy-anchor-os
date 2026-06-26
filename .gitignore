@@ -7,6 +7,9 @@ node_modules/
 # testes descartáveis
 tmp/
 
+# estado efêmero do Turn Update Gate (runtime, não canônico) — o template versiona só o runtime/README.md
+**/runtime/current_turn.json
+
 # saídas locais de validação multiagente (mantém só os relatórios consolidados)
 # pasta inteira: .txt E .err (os .err contêm metadados de sessão/MCP, não vão pro público)
 validation/codex_outputs/

@@ -29,7 +29,10 @@ Lista completa: `.strategy-anchor/system/OPERATING_RULES.md`.
 - `brainstorm/`, `execution/`, `handoffs/`, `audits/`, `templates/`, `tests/`, `hooks/`.
 
 ## Comandos
-`/anchor-status`, `/anchor-load`, `/anchor-decide`, `/anchor-hypo`, `/anchor-research`, `/anchor-phase`, `/anchor-handoff`, `/anchor-resume`.
+`/anchor-status`, `/anchor-load`, `/anchor-decide`, `/anchor-hypo`, `/anchor-research`, `/anchor-phase`, `/anchor-handoff`, `/anchor-resume`, `/anchor-nochange`.
+
+## Turn Update Gate
+A cada prompt, o hook `UserPromptSubmit` classifica se o turno é estratégico e grava `runtime/current_turn.json`. Se for estratégico e o turno fechar SEM tocar nenhum arquivo canônico, o hook `Stop` falha fechado (exit 2). Registre nos arquivos certos. Se o turno realmente não exige mudança (pergunta exploratória/comando técnico), rode `/anchor-nochange` — nunca para decisão, hipótese, evidência ou mudança de direção.
 
 ## Fim de sessão
 Sempre rode `/anchor-handoff` antes de encerrar. O que não for persistido se perde na próxima janela.

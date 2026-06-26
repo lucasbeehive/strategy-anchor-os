@@ -26,10 +26,16 @@ Em projetos longos com IA, a conversa não segura contexto: a IA esquece decisõ
 - **Camada de validação (determinística, sem LLM):** o anchor-doctor lê os arquivos e verifica forma/existência/consistência. Se quebrar invariante, sai com código de erro. Essa separação é o que dá robustez: o validador avalia o estado real dos arquivos, que o modelo pode não ver corretamente.
 
 Onde cada hook age (seja honesto sobre o que é bloqueio vs alerta):
-- `SessionStart` e `UserPromptSubmit`: **injetam** o estado + o resultado do anchor-doctor no contexto. Um estado FAIL-CLOSED fica VISÍVEL antes da resposta, mas esses hooks não cancelam o prompt (fail-soft, para não travar você no meio de uma correção).
-- `Stop`: ao fim do turno, **bloqueia de verdade** (exit 2) se o anchor-doctor estiver FAIL-CLOSED — o agente é forçado a corrigir os arquivos antes de encerrar/avançar.
+- `SessionStart` e `UserPromptSubmit`: **injetam** o estado + o resultado do anchor-doctor no contexto. Um estado FAIL-CLOSED fica VISÍVEL antes da resposta, mas esses hooks não cancelam o prompt (fail-soft, para não travar você no meio de uma correção). O `UserPromptSubmit` também **abre o Turn Update Gate** (grava `runtime/current_turn.json`).
+- `Stop`: ao fim do turno, **bloqueia de verdade** (exit 2) em DOIS casos: (a) anchor-doctor FAIL-CLOSED (estado quebrado); (b) **Turn Update Gate** — o prompt foi classificado como estratégico mas nenhum arquivo canônico foi tocado neste turno. Em ambos, o agente é forçado a agir antes de encerrar/avançar.
 - `PreCompact`: injeta o estado antes da compactação para não perder a âncora.
-Ou seja: o bloqueio determinístico forte vive no `Stop` e no próprio `validate.js` (que qualquer comando/CLAUDE.md manda rodar); os demais hooks são guardrail visível. A disciplina de registrar no momento certo continua sendo do agente.
+Ou seja: o bloqueio determinístico forte vive no `Stop` e no próprio `validate.js` (que qualquer comando/CLAUDE.md manda rodar); os demais hooks são guardrail visível. A disciplina de registrar no momento certo continua sendo do agente — mas o Turn Update Gate a torna cobrável por máquina.
+
+### anchor-doctor vs Turn Update Gate (duas travas distintas)
+- **anchor-doctor (`validate.js`)** valida o **ESTADO**: os arquivos existem, estão na forma certa e são consistentes entre si. Pode passar mesmo num turno em que nada mudou, porque o estado anterior continua válido.
+- **Turn Update Gate** valida a **DISCIPLINA POR TURNO**: se o prompt parece estratégico, algum arquivo canônico tem de ter sido atualizado neste turno. Fecha a lacuna de "o agente respondeu algo estratégico sem registrar e o doctor passou porque o estado velho ainda fechava".
+- O gate usa heurística simples (sinais como decisão, hipótese, evidência, pesquisa, mudança de direção, plano, próximo passo, "vamos fazer", "decidimos", "muda", produto, marketing, GTM, etc.). Se um turno realmente não exige mudança (pergunta exploratória, comando técnico), use `/anchor-nochange` para marcá-lo — isso libera o gate e deixa rastro em `audits/AUDIT_LOG.md`. NUNCA use `/anchor-nochange` para decisão, hipótese, evidência ou mudança de direção.
+- O `validate.js` só **avisa** (WARN) se o gate ficar pendente velho demais; quem **bloqueia** é o `Stop`.
 
 ## O que este método NÃO promete
 
@@ -64,5 +70,6 @@ Fontes consolidadas no `research/RESEARCH_INDEX.md` do repositório do método.
 | `audits/AUDIT_LOG.md` | Auditorias e checagens. |
 | `audits/DRIFT_LOG.md` | Contradições detectadas e como foram resolvidas. |
 | `audits/VALIDATION_REPORT.md` | Resultado da validação do método. |
+| `runtime/current_turn.json` | Estado efêmero do Turn Update Gate (não é canônico; o próximo prompt o recria). |
 
 Ver `INSTALLATION.md` para instalação e `VALIDATION_PROTOCOL.md` para o protocolo de validação.
