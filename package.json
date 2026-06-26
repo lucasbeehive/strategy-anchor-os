@@ -1,0 +1,29 @@
+{
+  "name": "strategy-anchor-os",
+  "version": "0.1.0",
+  "description": "Memória externa persistente e fail-closed para trabalho estratégico (não-código) no Claude Code: estado, decisões (ADR), hipóteses, evidências e handoffs ancorados em arquivos.",
+  "bin": {
+    "strategy-anchor": "install-strategy-anchor.js"
+  },
+  "scripts": {
+    "install-here": "node install-strategy-anchor.js",
+    "doctor": "node templates/.strategy-anchor/tests/validate.js --root templates"
+  },
+  "keywords": [
+    "claude-code",
+    "strategy",
+    "memory",
+    "adr",
+    "fail-closed",
+    "hooks",
+    "agents"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "install-strategy-anchor.js",
+    "templates/"
+  ]
+}

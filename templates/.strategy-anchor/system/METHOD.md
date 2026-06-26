@@ -1,0 +1,68 @@
+# Strategy Anchor OS — METHOD
+
+> Método instalável para usar Claude Code como workspace de ESTRATÉGIA (marketing, produto, comercial, operação, growth, GTM, PM, decisão executiva), com contexto persistente e travas duras. Não é framework de desenvolvimento de software.
+
+## Problema que resolve
+
+Em projetos longos com IA, a conversa não segura contexto: a IA esquece decisões, confunde hipótese com decisão, perde a fase em que está e começa a responder como conversa solta. Este método externaliza a memória para arquivos canônicos e impõe um loop obrigatório a cada interação estratégica.
+
+## Princípio central
+
+1. **A conversa NÃO é a fonte da verdade. Os arquivos canônicos são.**
+2. Toda decisão, hipótese, evidência, dúvida e próximo passo precisa estar registrado em arquivo.
+3. O sistema precisa sempre saber: onde está, em qual fase está, qual é o próximo passo.
+4. **Fail-closed:** se não conseguir provar o estado a partir dos arquivos, falha (alerta e bloqueia o avanço) em vez de improvisar.
+
+## Como funciona (resumo)
+
+- A cada prompt estratégico, roda o **ANCHOR LOOP** (ver `ANCHOR_LOOP.md`): LOAD, CLASSIFY, CHECK DRIFT, UPDATE, RESPOND, CHECKPOINT.
+- O trabalho avança por **FASES** (ver `PHASES.md`): Intake -> Context Loading -> Discovery -> Brainstorm -> Research -> Hypothesis Mapping -> Strategic Options -> Decision -> Execution Plan -> Audit -> Handoff/Resume.
+- As **REGRAS DURAS** (ver `OPERATING_RULES.md`) governam decisões, hipóteses, evidências e mudanças de fase.
+- Um **validador determinístico** (`tests/validate.js`, o "anchor-doctor") checa invariantes e falha fechado. Hooks do Claude Code injetam estado e o loop a cada sessão/prompt.
+
+## Camadas (decide vs validate)
+
+- **Camada de decisão (LLM):** o Claude pensa, propõe e ESCREVE nos arquivos canônicos.
+- **Camada de validação (determinística, sem LLM):** o anchor-doctor lê os arquivos e verifica forma/existência/consistência. Se quebrar invariante, sai com código de erro. Essa separação é o que dá robustez: o validador avalia o estado real dos arquivos, que o modelo pode não ver corretamente.
+
+Onde cada hook age (seja honesto sobre o que é bloqueio vs alerta):
+- `SessionStart` e `UserPromptSubmit`: **injetam** o estado + o resultado do anchor-doctor no contexto. Um estado FAIL-CLOSED fica VISÍVEL antes da resposta, mas esses hooks não cancelam o prompt (fail-soft, para não travar você no meio de uma correção).
+- `Stop`: ao fim do turno, **bloqueia de verdade** (exit 2) se o anchor-doctor estiver FAIL-CLOSED — o agente é forçado a corrigir os arquivos antes de encerrar/avançar.
+- `PreCompact`: injeta o estado antes da compactação para não perder a âncora.
+Ou seja: o bloqueio determinístico forte vive no `Stop` e no próprio `validate.js` (que qualquer comando/CLAUDE.md manda rodar); os demais hooks são guardrail visível. A disciplina de registrar no momento certo continua sendo do agente.
+
+## O que este método NÃO promete
+
+Não promete garantia absoluta. O enforcement determinístico cobre o que é verificável por máquina: existência dos arquivos, forma das seções, fase válida, hipótese sem status, decisão sem ADR. A correção semântica fina (se o conteúdo registrado é "certo") continua dependendo de você revisar. O objetivo é tornar o esquecimento e a confusão hipótese/decisão CAROS e VISÍVEIS, não impossíveis.
+
+## Inspiração (creditada)
+
+- **BMAD Method (Core + CIS):** inspiração para as fases de topo de funil (Discovery, Brainstorm, Research, Hypothesis), e para a ideia de "arquivo é a memória". Não copiamos a máquina de dev/sprint.
+- **GitHub Spec Kit:** inspiração apenas para a ideia de Constitution (princípios não-negociáveis) e fases com checkpoint humano. Não adotamos plan/tasks/implement de software.
+- **Context engineering da comunidade:** CLAUDE.md curto que roteia, memory bank, ADR append-only, STATE file, separação rules/hypotheses/rejected, ritual de handoff, hooks SessionStart/PreCompact.
+
+Fontes consolidadas no `research/RESEARCH_INDEX.md` do repositório do método.
+
+## Mapa de arquivos canônicos
+
+| Arquivo | Papel |
+|---|---|
+| `CLAUDE.md` (raiz) | Roteador + contrato do loop. Curto. |
+| `state/STATE.md` | Snapshot do agora: fase, feito, em andamento, travado, última decisão, próximo passo. |
+| `state/CURRENT_PHASE.md` | A fase atual (id + nome) e critério de avanço. |
+| `state/CONTEXT_LEDGER.md` | Livro-razão append-only de mudanças de contexto. |
+| `decisions/DECISION_LOG.md` | Índice de todas as decisões e seus status. |
+| `decisions/adr/` | Um ADR por decisão que dói reverter (append-only, superseded). |
+| `hypotheses/RULES.md` | Crenças confirmadas, aplicadas por padrão. |
+| `hypotheses/HYPOTHESES.md` | Hipóteses abertas, com status e evidência. |
+| `hypotheses/REJECTED.md` | Hipóteses invalidadas (não somem). |
+| `research/RESEARCH_INDEX.md` | Evidências com fonte/origem/data/confiança. |
+| `brainstorm/IDEAS.md` | Ideias geradas, não filtradas. |
+| `execution/NEXT_ACTIONS.md` | Próximas ações concretas. |
+| `execution/EXECUTION_PLAN.md` | Plano de execução por fase/owner. |
+| `handoffs/HANDOFF.md` | Estado para retomar em sessão nova. |
+| `audits/AUDIT_LOG.md` | Auditorias e checagens. |
+| `audits/DRIFT_LOG.md` | Contradições detectadas e como foram resolvidas. |
+| `audits/VALIDATION_REPORT.md` | Resultado da validação do método. |
+
+Ver `INSTALLATION.md` para instalação e `VALIDATION_PROTOCOL.md` para o protocolo de validação.

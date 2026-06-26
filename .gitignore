@@ -1,0 +1,27 @@
+# dependências
+node_modules/
+
+# backups gerados pelo instalador
+*.bak-*
+
+# testes descartáveis
+tmp/
+
+# saídas locais de validação multiagente (mantém só os relatórios consolidados)
+# pasta inteira: .txt E .err (os .err contêm metadados de sessão/MCP, não vão pro público)
+validation/codex_outputs/
+validation/codex_prompts/
+validation/codex_runner.log
+validation/claude_audits/*.raw.md
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+
+# segredos (nunca versionar)
+.env
+.env.*
+*.pem
+*.key
+secrets*

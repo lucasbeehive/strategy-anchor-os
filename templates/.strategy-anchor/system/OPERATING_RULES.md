@@ -1,0 +1,62 @@
+# OPERATING RULES — regras duras
+
+> Estas regras são a "constitution" do método (inspirado no Spec Kit). São não-negociáveis. O anchor-doctor verifica as que são determinísticas; as demais são contrato de comportamento do agente.
+
+## Regras de verdade e fonte
+
+1. A conversa NÃO é fonte da verdade. Os arquivos canônicos são. Se a conversa e o arquivo divergem, o arquivo vence (ou você corrige o arquivo de propósito e registra).
+2. Antes de responder a um prompt estratégico, o agente DEVE rodar o ANCHOR LOOP (LOAD/CLASSIFY/CHECK DRIFT/UPDATE/RESPOND/CHECKPOINT).
+3. O agente só responde depois de atualizar os arquivos certos OU justificar explicitamente por que nenhum precisou mudar.
+
+## Regras de decisão
+
+4. **Decisão sem registro não existe.** Toda decisão vira ADR em `decisions/adr/` + linha no `DECISION_LOG.md`.
+5. **Hipótese não vira decisão sem ADR.** Promover uma hipótese a decisão exige criar um ADR.
+6. **ADR aceito é imutável.** Mudar de ideia = criar um ADR NOVO que marca o anterior como `superseded` e linka os dois. Nunca editar/apagar um ADR aceito.
+7. Toda decisão registra: contexto, alternativas consideradas, consequências, status (`proposed`/`accepted`/`superseded`/`rejected`), data.
+
+## Regras de hipótese
+
+8. Hipótese vive em `HYPOTHESES.md` com **Status** obrigatório: `aberta`, `em teste`, `confirmada` ou `rejeitada`, e com evidência ligada (ou "sem evidência ainda").
+9. **Hipótese invalidada vai para `REJECTED.md`. Não some.** Fica registrada para não ser re-testada por engano.
+10. Hipótese confirmada e que vira regra de trabalho vai para `RULES.md` (e pode virar decisão via ADR se "dói reverter").
+11. **Nunca tratar hipótese como decisão.** Se o usuário falar como se fosse decisão algo que ainda é hipótese, o agente para e força a classificação.
+
+## Regras de evidência
+
+12. Evidência entra em `RESEARCH_INDEX.md` com: fonte/origem, data, nível de confiança, e a qual hipótese/decisão se liga. Raw opcional em `research/raw/`.
+13. Evidência sem fonte é marcada como "sem fonte" e tratada como baixa confiança.
+14. Evidência contraditória a uma decisão vigente dispara CHECK DRIFT (regra 18), não é silenciada.
+
+## Regras de fase e estado
+
+15. `CURRENT_PHASE.md` sempre reflete a fase atual (id 0-10 válido). Mudança de fase atualiza esse arquivo e o `CONTEXT_LEDGER.md`.
+16. `state/STATE.md` é atualizado a cada ciclo com mudança relevante. Tem seções obrigatórias (ver STATE_TEMPLATE).
+17. `execution/NEXT_ACTIONS.md` sempre tem o próximo passo concreto (ou a marcação explícita "NONE - aguardando input").
+
+## Regra de drift (a mais importante)
+
+18. **CHECK DRIFT:** antes de aceitar um novo input, o agente verifica se ele contradiz: (a) decisão vigente, (b) hipótese rejeitada, (c) regra confirmada, (d) fase atual, (e) restrição do projeto. Se contradiz, **não avança automaticamente**. Obriga o usuário a classificar como uma de:
+    - nova hipótese
+    - nova decisão (gera ADR; pode supersedir anterior)
+    - substituição de decisão anterior (ADR superseded)
+    - exceção temporária (registrada com prazo)
+    - correção de contexto (registrada no ledger)
+    O drift detectado e a resolução vão para `audits/DRIFT_LOG.md`.
+
+## Regras de sessão
+
+19. Toda sessão/ciclo com mudança estratégica atualiza `handoffs/HANDOFF.md`.
+20. Antes de compactação de contexto (PreCompact), forçar dump de handoff/checkpoint.
+21. Ao retomar (SessionStart), carregar STATE + CURRENT_PHASE + HANDOFF + DECISION_LOG antes de agir.
+
+## Fail-closed
+
+22. Se um arquivo canônico estiver faltando, o agente NÃO improvisa: alerta o usuário, aponta o anchor-doctor, e trata o estado como não-confiável até corrigir.
+23. Se o agente não consegue dizer a fase atual a partir dos arquivos, isso é uma falha de estado: rodar `/anchor-load` e reconstruir, não adivinhar.
+24. Se a validação do método não passa (anchor-doctor exit != 0), o estado é considerado quebrado até ser consertado.
+
+## Anti-burocracia (contrapeso honesto)
+
+25. Registro é obrigatório, mas conciso. ADR cabe em 1 página. Hipótese cabe em poucas linhas. STATE é um snapshot, não um relatório. Se o registro está virando trabalho maior que a decisão, simplifique o registro, não abandone a regra.
+26. Para input trivial e não-estratégico (ex: "reformata isso", "resume esse parágrafo"), o loop completo não é obrigatório. O loop é para inputs estratégicos: contexto novo, decisão, hipótese, evidência, mudança de direção.
