@@ -16,7 +16,7 @@ Quem usa o Claude Code para marketing, produto, GTM, comercial, growth, operaç�
 - **Decisões com rastro (ADR).** Decisão aceita exige um ADR; ADR aceito é imutável; mudar de ideia cria um novo que marca o antigo como `superseded`.
 - **Hipótese ≠ decisão.** Hipóteses têm Status (`aberta` / `em teste` / `confirmada` / `rejeitada`). O que foi rejeitado não some — vai pro cemitério com motivo.
 - **Fail-closed de verdade.** Um validador (`anchor-doctor`) checa invariantes e sai com erro se o estado não fecha. Os hooks do Claude Code injetam esse estado a cada sessão/prompt e bloqueiam o fim do turno se algo quebrou.
-- **Turn Update Gate.** Trava de disciplina por turno: se você manda um prompt estratégico e o turno fecha sem tocar nenhum arquivo canônico, o `Stop` hook falha fechado (exit 2). Fecha a brecha de "responder estratégia sem registrar". Turno de verdade exploratório? `/anchor-nochange` libera e deixa rastro.
+- **Turn Receipt Gate.** Trava de disciplina por turno: cada prompt ganha um `turn_id`, e um turno estratégico só fecha se deixar um **Turn Receipt** desse id (heading `## Turn Receipt — <id>` ou token `TURN_ID=<id>` em `CONTEXT_LEDGER.md`/`AUDIT_LOG.md`). Senão, o `Stop` falha fechado (exit 2). **mtime não basta** (tocar arquivo não engana o gate) e **`stop_hook_active` não é bypass** (esgotada a auto-correção, grava `BREACH` e o `anchor-doctor` trava até o receipt). Turno exploratório de verdade? `/anchor-nochange` registra um receipt `nochange` e libera.
 - **AUTO CAPTURE MODE.** Você conversa normal ("vamos priorizar X", "acho que Y, mas precisa validar", "mudei de ideia") e o agente **detecta e registra sozinho** — decisão, hipótese, evidência, mudança de direção — nos arquivos certos. Você **não precisa decorar slash command**: eles existem só como override manual.
 
 ## Instalação
@@ -52,7 +52,7 @@ Abra a pasta no Claude Code. Todo início de sessão o hook injeta o estado atua
 | `/anchor-research` | registrar evidência com fonte/origem |
 | `/anchor-phase` | avançar de fase com critério |
 | `/anchor-handoff` | ritual de fim de sessão (escreve o HANDOFF) |
-| `/anchor-nochange` | marcar um turno como exploratório/sem mudança (libera o Turn Update Gate) |
+| `/anchor-nochange` | marcar um turno como exploratório/sem mudança (registra um Turn Receipt `nochange` e libera o gate) |
 
 Rode o validador a qualquer momento:
 
@@ -70,7 +70,7 @@ Essa separação é a robustez: o validador olha o **estado real dos arquivos**,
 
 Duas travas distintas, propositalmente:
 - **anchor-doctor** valida o **estado** (arquivos existem, forma certa, consistência cruzada).
-- **Turn Update Gate** valida a **disciplina por turno**: prompt estratégico tem que produzir atualização em arquivo canônico, senão o `Stop` veta (exit 2). Heurística simples no `UserPromptSubmit` grava `runtime/current_turn.json`; o `Stop` compara o timestamp do prompt com a data de modificação dos arquivos canônicos.
+- **Turn Receipt Gate** valida a **disciplina por turno**: prompt estratégico tem que terminar com um **Turn Receipt** ligado ao `turn_id`, senão o `Stop` veta (exit 2). O `UserPromptSubmit` grava `runtime/current_turn.json` com o `turn_id`; o `Stop` procura o receipt (heading ou token `TURN_ID=<id>`). **mtime é só sinal auxiliar — não satisfaz o gate.** `stop_hook_active` não libera nada: esgotada a auto-correção (`MAX_RECOVERY`), grava `BREACH turno <id>` e para com `{"continue": false}`, e o `anchor-doctor` falha fechado até o receipt do `<id>` (a dívida persiste entre janelas).
 
 ### Fases (0-10)
 Intake → Context Loading → Discovery → Brainstorm → Research → Hypothesis Mapping → Strategic Options → Decision → Execution Plan → Audit → Handoff/Resume.
@@ -88,9 +88,12 @@ A cada prompt estratégico: **LOAD → CLASSIFY → CHECK DRIFT → UPDATE → R
   hypotheses/  HYPOTHESES.md, RULES.md, REJECTED.md
   research/    RESEARCH_INDEX.md + raw/
   brainstorm/, execution/, handoffs/, audits/
-  runtime/     current_turn.json (estado efêmero do Turn Update Gate)
+  runtime/     current_turn.json (estado efêmero do Turn Receipt Gate: turn_id, status)
   templates/   modelos de ADR, hipótese, handoff...
   tests/       validate.js (anchor-doctor) + test_turn_gate.js + test_auto_capture.js
+               + Long Context Torture Suite (test_large_prompt_hook, test_stop_recovery_gate,
+                 test_turn_receipt_gate, test_multi_turn_natural_language, cold_resume_setup,
+                 test_cold_resume_subject.md, test_context_poisoning_subject.md, expected_recall.json)
   hooks/       SessionStart, UserPromptSubmit, PreCompact, Stop, nochange
 .claude/
   commands/    os 9 comandos /anchor-*

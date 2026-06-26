@@ -107,6 +107,12 @@ function buildContext(root, opts) {
       lines.push('Mudança de direção: rode CHECK DRIFT antes de aceitar; se substitui decisão vigente, crie ADR novo e marque a antiga como superseded.');
     }
   }
+  if (opts.captureTurnId) {
+    lines.push('');
+    lines.push('### TURN RECEIPT (obrigatório se este turno for estratégico)');
+    lines.push('TURN_ID deste turno: ' + opts.captureTurnId);
+    lines.push('Se você capturar DECISÃO/HIPÓTESE/EVIDÊNCIA/MUDANÇA DE DIREÇÃO/AÇÃO, registre um Turn Receipt citando TURN_ID=' + opts.captureTurnId + ' em .strategy-anchor/state/CONTEXT_LEDGER.md (ou audits/AUDIT_LOG.md), junto com os arquivos atualizados. Tocar um arquivo SEM o receipt do turn_id NÃO conta — o Stop hook falha fechado. Formato em system/ANCHOR_LOOP.md (Turn Receipt Contract).');
+  }
   lines.push('');
   lines.push('Lembre o ANCHOR LOOP: LOAD -> CLASSIFY -> CHECK DRIFT -> UPDATE -> RESPOND -> CHECKPOINT.');
   lines.push('Decisão sem ADR não existe; hipótese não é decisão. Slash commands (/anchor-decide etc.) são opcionais.');
@@ -209,6 +215,13 @@ function shortHash(s) {
   return (h >>> 0).toString(16);
 }
 
+// turn_id único e estável para o turno: T-<base36 do timestamp>-<hash do prompt>.
+// Único o bastante para servir de chave do Turn Receipt sem depender de relógio fino.
+function genTurnId(prompt, now) {
+  const t = (now instanceof Date ? now : new Date()).getTime();
+  return 'T-' + t.toString(36) + '-' + shortHash(prompt || '');
+}
+
 function summarize(s) {
   const one = String(s || '').replace(/\s+/g, ' ').trim();
   return one.length > 80 ? one.slice(0, 77) + '...' : one;
@@ -250,10 +263,40 @@ function currentTurnPath(root) {
 }
 
 // Grava runtime/current_turn.json a partir do prompt recebido.
+// status: pending | recorded | nochange | failed
+//   pending  = turno aberto, ainda sem prova de registro (Turn Receipt)
+//   recorded = Turn Receipt do turn_id encontrado nos arquivos
+//   nochange = turno marcado como exploratório/sem mudança (com rastro)
+//   failed   = recovery esgotado sem receipt -> BREACH (estado fail-closed)
 function recordTurn(root, prompt) {
+  // INTEGRIDADE: se já existe um current_turn.json PRESENTE mas ilegível/incompleto
+  // (corrompido, truncado, sem turn_id), NÃO sobrescreva — isso apagaria a dívida de
+  // um turno estratégico desconhecido só mandando outro prompt (fail-open). Preserva
+  // o arquivo intacto para o Stop falhar fechado (currentTurnCorrupt) e devolve null
+  // (fail-soft no UserPromptSubmit, que não bloqueia o prompt).
+  if (currentTurnCorrupt(root)) return null;
+  // FLUSH do turno anterior: se já havia um turno ESTRATÉGICO ainda não provado
+  // (requires_update=true, status != recorded/nochange) e SEM Turn Receipt, grava
+  // um BREACH para ele ANTES de abrir o novo turno. Assim "mandar outro prompt"
+  // não apaga a dívida de um turno estratégico não registrado (o BREACH persiste
+  // em AUDIT_LOG.md e deixa o anchor-doctor fail-closed até o receipt). Fecha a
+  // brecha de zerar recovery_attempts numa sessão longa só trocando de prompt.
+  try {
+    const prev = readCurrentTurn(root);
+    if (prev && prev.requires_update === true &&
+        prev.status !== 'recorded' && prev.status !== 'nochange' &&
+        prev.turn_id && !findReceipt(root, prev.turn_id)) {
+      // Se NÃO conseguimos persistir o BREACH do turno anterior, NÃO abra o novo
+      // turno por cima dele — isso apagaria a dívida estratégica sem deixar prova.
+      // Preserva o current_turn anterior (fail-closed): o Stop gate continua
+      // cobrando o receipt do turn_id antigo na próxima parada.
+      if (!appendBreach(root, prev)) return prev;
+    }
+  } catch (e) {}
   const c = classifyPrompt(prompt);
   const now = new Date();
   const obj = {
+    turn_id: genTurnId(prompt, now),
     timestamp: now.toISOString(),
     timestamp_ms: now.getTime(),
     prompt_hash: shortHash(prompt || ''),
@@ -263,16 +306,52 @@ function recordTurn(root, prompt) {
     strategic_likely: c.requires_update, // mantido por compatibilidade
     reason: c.reason,
     requires_update: c.requires_update,
+    recovery_attempts: 0,
+    status: 'pending',
   };
-  const dir = path.dirname(currentTurnPath(root));
-  try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
-  fs.writeFileSync(currentTurnPath(root), JSON.stringify(obj, null, 2) + '\n');
+  writeCurrentTurn(root, obj);
   return obj;
 }
 
 function readCurrentTurn(root) {
   try { return JSON.parse(fs.readFileSync(currentTurnPath(root), 'utf8')); }
   catch (e) { return null; }
+}
+
+// Distingue "não há turno" de "turno EXISTE no disco mas está ilegível/incompleto".
+// readCurrentTurn devolve null nos dois casos; nenhum consumidor pode tratar um
+// arquivo corrompido/truncado/adulterado como "sem turno => OK" (seria fail-open:
+// apagaria a dívida de um turno estratégico só corrompendo o JSON). Retorna true
+// quando o arquivo EXISTE mas não é um turno bem-formado: não parseia, não é objeto,
+// OU não tem um `turn_id` (string não-vazia). Sem turn_id não dá para rastrear o
+// Turn Receipt, então tratamos como falha de integridade (fail-closed), nunca OK.
+function currentTurnCorrupt(root) {
+  const p = currentTurnPath(root);
+  let raw;
+  try { raw = fs.readFileSync(p, 'utf8'); }
+  catch (e) {
+    // Só ENOENT/ENOTDIR significam ausência real (=> não é corrupção). Qualquer
+    // outro erro de leitura (EACCES/EPERM/EISDIR/EBUSY/EMFILE...) quer dizer que o
+    // path EXISTE mas está ilegível: tratar como falha de integridade (fail-closed),
+    // nunca como "sem turno => OK".
+    if (e && (e.code === 'ENOENT' || e.code === 'ENOTDIR')) return false;
+    return true;
+  }
+  let obj;
+  try { obj = JSON.parse(raw); }
+  catch (e) { return true; } // existe e não parseia => corrompido
+  if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) return true;
+  if (typeof obj.turn_id !== 'string' || obj.turn_id.trim() === '') return true;
+  return false;
+}
+
+// Persiste (sobrescreve) runtime/current_turn.json. Usado pelo Stop hook e nochange
+// para atualizar status/recovery_attempts sem reclassificar o prompt.
+function writeCurrentTurn(root, obj) {
+  const dir = path.dirname(currentTurnPath(root));
+  try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
+  fs.writeFileSync(currentTurnPath(root), JSON.stringify(obj, null, 2) + '\n');
+  return obj;
 }
 
 // Retorna o primeiro arquivo canônico modificado DEPOIS de sinceMs, ou null.
@@ -294,8 +373,84 @@ function anyCanonUpdatedAfter(root, sinceMs) {
   return null;
 }
 
+// ===========================================================================
+// TURN RECEIPT CONTRACT — prova de registro por turno
+// O mtime de arquivo NÃO é prova suficiente (qualquer toque muda mtime). A prova
+// de que um turno estratégico foi registrado é um TURN RECEIPT que cita o turn_id
+// em um arquivo append-only (CONTEXT_LEDGER.md ou AUDIT_LOG.md).
+// ===========================================================================
+
+// Quantas vezes o Stop hook re-bloqueia (exit 2) pedindo o receipt antes de
+// declarar BREACH. Limite -> evita loop infinito; sem fingir sucesso ao esgotar.
+const MAX_RECOVERY = 2;
+
+// Arquivos onde um Turn Receipt é aceito como prova (append-only).
+const RECEIPT_FILES = ['state/CONTEXT_LEDGER.md', 'audits/AUDIT_LOG.md'];
+
+function escapeRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+// Procura prova de registro do turno (turn_id) nos arquivos de receipt.
+// Aceita duas formas:
+//   1. heading "## Turn Receipt — <turn_id>" (com — , – ou - como separador)
+//   2. token inline "TURN_ID=<turn_id>" ou "TURN_ID: <turn_id>"
+// Retorna { file, form } se encontrar; senão null.
+// IMPORTANTE: linhas de BREACH (registradas por appendBreach) NÃO usam essas
+// formas, então um BREACH nunca se auto-satisfaz como receipt.
+function findReceipt(root, turnId) {
+  if (!turnId) return null;
+  const sa = path.join(root, '.strategy-anchor');
+  const id = escapeRe(turnId);
+  const heading = new RegExp('^#{1,6}\\s*Turn Receipt\\s*[—–-]\\s*' + id + '\\b', 'm');
+  const inline = new RegExp('TURN_ID\\s*[=:]\\s*' + id + '\\b');
+  for (const rel of RECEIPT_FILES) {
+    let txt = null;
+    try { txt = fs.readFileSync(path.join(sa, rel), 'utf8'); } catch (e) { continue; }
+    if (heading.test(txt)) return { file: rel, form: 'heading' };
+    // Token inline só vale numa linha que NÃO é um marcador de nochange nem de BREACH
+    // (senão o próprio rastro de nochange/BREACH "provaria" um turno estratégico).
+    for (const ln of txt.split(/\r?\n/)) {
+      if (inline.test(ln) && !/nochange/i.test(ln) && !/BREACH/i.test(ln)) {
+        return { file: rel, form: 'inline' };
+      }
+    }
+  }
+  return null;
+}
+
+// Registra um BREACH determinístico em AUDIT_LOG.md quando o recovery se esgota
+// sem receipt. NÃO depende do LLM: é o hook quem escreve. O texto cita o turn_id
+// numa forma que validate.js detecta como pendência (e que NÃO casa com findReceipt).
+// Retorna true SOMENTE se o BREACH ficou DURAVELMENTE gravado (relê e confirma);
+// false se não conseguiu persistir. O Stop hook usa esse retorno para NÃO declarar
+// parada limpa sem ter a prova persistente no disco (continua fail-closed).
+function appendBreach(root, turn) {
+  const auditPath = path.join(root, '.strategy-anchor', 'audits', 'AUDIT_LOG.md');
+  const today = new Date().toISOString().slice(0, 10);
+  const id = (turn && turn.turn_id) || '(sem id)';
+  const sug = (turn && turn.suggestion) || 'estratégico';
+  const summary = turn && turn.prompt_summary ? String(turn.prompt_summary).replace(/\|/g, '/') : '-';
+  // Coluna "resultado" = BREACH + turn_id => chave que validate.js procura.
+  const row = '| ' + today + ' | turn-gate | BREACH turno ' + id +
+    ' | ' + sug + ' encerrado SEM Turn Receipt: ' + summary +
+    ' | registrar Turn Receipt do turno ' + id + ' (CONTEXT_LEDGER.md ou AUDIT_LOG.md) para sair do fail-closed |\n';
+  // Se já existe um BREACH para este turn_id, não duplica (idempotente) e confirma.
+  const breachRe = new RegExp('BREACH\\s+turno\\s+' + escapeRe(id) + '\\b');
+  try {
+    let content = fs.readFileSync(auditPath, 'utf8');
+    if (breachRe.test(content)) return true;
+    if (!content.endsWith('\n')) content += '\n';
+    fs.writeFileSync(auditPath, content + row);
+  } catch (e) {
+    try { fs.appendFileSync(auditPath, row); } catch (e2) {}
+  }
+  // Confirmação durável: relê o arquivo e exige que o BREACH esteja lá.
+  try { return breachRe.test(fs.readFileSync(auditPath, 'utf8')); }
+  catch (e) { return false; }
+}
+
 module.exports = {
   projectRoot, readStdin, safeRead, firstSection, runDoctor, buildContext, emitContext,
-  classifyPrompt, recordTurn, readCurrentTurn, anyCanonUpdatedAfter, currentTurnPath,
-  CANON_FOR_GATE,
+  classifyPrompt, recordTurn, readCurrentTurn, writeCurrentTurn, anyCanonUpdatedAfter,
+  currentTurnPath, currentTurnCorrupt, genTurnId, findReceipt, appendBreach,
+  CANON_FOR_GATE, RECEIPT_FILES, MAX_RECOVERY,
 };

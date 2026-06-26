@@ -73,11 +73,54 @@ Regras duras aplicáveis: ver `OPERATING_RULES.md` (decisão sem registro não e
 
 Só responder depois de atualizar os arquivos certos OU justificar explicitamente por que nenhum precisou mudar (ex: pergunta exploratória pura). Na resposta, dizer o que foi registrado e onde.
 
-> **Turn Update Gate (trava determinística):** ao receber o prompt, o hook `UserPromptSubmit` grava `runtime/current_turn.json` com uma classificação heurística (`requires_update`). Se o prompt parecer estratégico e, ao fim do turno, NENHUM arquivo canônico tiver sido tocado, o hook `Stop` falha fechado (exit 2). Conserte registrando nos arquivos. Se o turno realmente não exige mudança (pergunta exploratória / comando técnico), rode `/anchor-nochange` para liberar o gate — nunca para decisão, hipótese, evidência ou mudança de direção.
+> **Turn Update Gate (trava determinística):** ao receber o prompt, o hook `UserPromptSubmit` grava `runtime/current_turn.json` com `turn_id` único e uma classificação heurística (`requires_update`). Se o prompt parecer estratégico e, ao fim do turno, NÃO houver **Turn Receipt** desse `turn_id`, o hook `Stop` falha fechado (exit 2). Conserte registrando o Turn Receipt (ver contrato abaixo). Se o turno realmente não exige mudança (pergunta exploratória / comando técnico), rode `/anchor-nochange` para liberar o gate — nunca para decisão, hipótese, evidência ou mudança de direção.
 
-## 6. CHECKPOINT — registrar a passagem
+## 6. CHECKPOINT — registrar a passagem (Turn Receipt)
 
-Quando relevante, registrar a mudança em `CONTEXT_LEDGER.md` (mudança de contexto/estado) ou `audits/AUDIT_LOG.md` (checagem/auditoria). Se houve mudança estratégica, atualizar `HANDOFF.md`.
+Quando o turno é estratégico (decisão / hipótese / evidência / mudança de direção), o
+CHECKPOINT é **obrigatório** e tem forma fixa — o **Turn Receipt**. Ele é a prova, ligada ao
+`turn_id`, de que o turno foi capturado. Sem ele, o `Stop` hook falha fechado.
+
+### Contrato do Turn Receipt
+
+Escreva em `state/CONTEXT_LEDGER.md` (preferido) **ou** `audits/AUDIT_LOG.md`. Duas formas
+são aceitas pelo gate:
+
+- **Heading:** `## Turn Receipt — <turn_id>`
+- **Token inline:** uma linha contendo `TURN_ID=<turn_id>` (ex.: numa linha de tabela do AUDIT_LOG).
+
+Campos do recibo (no `CONTEXT_LEDGER.md`):
+
+```
+## Turn Receipt — T-xxxxx-yyyy
+- Timestamp: 2026-06-25T14:00:00Z
+- Classification: decision | hypothesis | evidence | direction-change | nochange
+- Prompt summary: <resumo curto do que o usuário pediu>
+- Files updated: DECISION_LOG.md, adr/ADR-7.md, STATE.md
+- State delta: <o que mudou no estado, 1 linha>
+- Linked: D-7 / H-3 / R-4 (decisão, hipótese ou evidência ligada)
+- No-change reason: <só para nochange; por que nada mudou>
+```
+
+`turn_id` vem de `runtime/current_turn.json` (gerado pelo `UserPromptSubmit`). O contexto
+injetado no início do turno já te diz o id: "registre `TURN_ID=<id>`...".
+
+### Turnos exploratórios (sem mudança)
+
+Pergunta exploratória pura / comando técnico **não** muda estado, mas ainda fecha o turno.
+Use `/anchor-nochange` — ele grava um Turn Receipt com `Classification: nochange` e o motivo.
+**Proibido** usar `nochange` para mascarar decisão, hipótese, evidência ou mudança de direção.
+
+### Por que isso é fail-closed de verdade
+
+- **mtime não basta.** Tocar um arquivo (mudar timestamp) não satisfaz o gate — só o Turn
+  Receipt do `turn_id` conta. mtime fica como sinal **auxiliar** apenas.
+- **`stop_hook_active` não é bypass.** Se o turno fecha sem receipt, o `Stop` tenta a
+  auto-correção (exit 2) até `MAX_RECOVERY`; esgotado, grava `BREACH turno <id>` em
+  `AUDIT_LOG.md` e para de forma **explícita** (`{"continue": false}`) — nunca exit 0 silencioso.
+- **BREACH é veneno persistente.** O `anchor-doctor` (`validate.js`) falha fechado enquanto
+  existir `BREACH turno <id>` sem o Turn Receipt correspondente. Janela nova não limpa a
+  dívida: o único jeito de destravar é **escrever o receipt**.
 
 ---
 

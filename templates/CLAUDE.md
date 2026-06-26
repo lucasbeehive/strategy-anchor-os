@@ -46,8 +46,10 @@ Lista completa: `.strategy-anchor/system/OPERATING_RULES.md`.
 ## Comandos (overrides opcionais — o fluxo normal é o AUTO CAPTURE acima)
 `/anchor-status`, `/anchor-load`, `/anchor-decide`, `/anchor-hypo`, `/anchor-research`, `/anchor-phase`, `/anchor-handoff`, `/anchor-resume`, `/anchor-nochange`. Servem para FORÇAR ou ajustar um registro; nenhum é obrigatório no dia a dia.
 
-## Turn Update Gate (a rede de segurança do auto-capture)
-A cada prompt, o hook `UserPromptSubmit` classifica o turno (decisão/hipótese/evidência/mudança/ação/exploratório) e grava `runtime/current_turn.json` com a sugestão. Se o turno parece estratégico e fecha SEM tocar nenhum arquivo canônico, o hook `Stop` falha fechado (exit 2) e te lembra de capturar. Isso existe porque o auto-capture é SEU trabalho: o gate só cobra que você o fez. Se o turno realmente foi só exploração, rode `/anchor-nochange` — nunca para decisão, hipótese, evidência ou mudança de direção.
+## Turn Receipt Gate (a rede de segurança do auto-capture)
+A cada prompt, o hook `UserPromptSubmit` classifica o turno (decisão/hipótese/evidência/mudança/ação/exploratório) e grava `runtime/current_turn.json` com um `turn_id` único + a sugestão. O contexto injetado te diz o id ("registre `TURN_ID=<id>`..."). Se o turno parece estratégico, ele tem de terminar com um **Turn Receipt** desse `turn_id` — um heading `## Turn Receipt — <id>` ou um token `TURN_ID=<id>` em `state/CONTEXT_LEDGER.md` ou `audits/AUDIT_LOG.md`. Senão, o hook `Stop` falha fechado (exit 2) e te força a capturar.
+
+**Tocar arquivo (mtime) NÃO basta** — só o Turn Receipt prova o registro. **`stop_hook_active` não é bypass:** se você insistir em fechar sem receipt, depois de algumas tentativas o Stop grava `BREACH turno <id>` em `AUDIT_LOG.md` e para de forma explícita; o `anchor-doctor` então falha fechado até alguém escrever o receipt do `<id>`. Janela nova não apaga a dívida. Se o turno realmente foi só exploração, rode `/anchor-nochange` (grava um Turn Receipt `nochange`) — nunca para decisão, hipótese, evidência ou mudança de direção.
 
 ## Fim de sessão
 Antes de encerrar, garanta que `HANDOFF.md` e `STATE.md` reflitam o estado atual — o agente atualiza isso automaticamente (AUTO CAPTURE). O que não for persistido se perde na próxima janela. `/anchor-handoff` é só um atalho opcional para forçar o ritual.
