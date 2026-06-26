@@ -338,9 +338,9 @@ if (dlog) {
 
 // ---------------------------------------------------------------------------
 // 13. Turn Update Gate (checagem LEVE — só WARN, nunca FAIL aqui).
-//     O fail-closed do gate é responsabilidade do Stop hook. Aqui só avisamos se
-//     runtime/current_turn.json ficou marcado requires_update=true velho demais
-//     (turno estratégico possivelmente não fechado).
+//     O fail-closed do turno aberto é responsabilidade do Stop hook. Aqui só
+//     avisamos se runtime/current_turn.json ficou requires_update=true velho
+//     demais (turno estratégico possivelmente não fechado).
 // ---------------------------------------------------------------------------
 const TURN_STALE_MS = 24 * 60 * 60 * 1000; // 24h
 const ctPath = path.join(SA, 'runtime', 'current_turn.json');
@@ -348,10 +348,55 @@ if (fs.existsSync(ctPath)) {
   let turn = null;
   try { turn = JSON.parse(fs.readFileSync(ctPath, 'utf8')); }
   catch (e) { warn('runtime/current_turn.json ilegível (JSON inválido) — o gate roda no Stop hook, não aqui.'); }
-  if (turn && turn.requires_update === true) {
+  if (turn && turn.requires_update === true && turn.status !== 'recorded' && turn.status !== 'nochange') {
     const ts = typeof turn.timestamp_ms === 'number' ? turn.timestamp_ms : Date.parse(turn.timestamp || '');
     if (ts && (Date.now() - ts) > TURN_STALE_MS) {
       warn('Turn Update Gate: current_turn.json com requires_update=true há mais de 24h — turno estratégico possivelmente sem fechamento (quem bloqueia é o Stop hook).');
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 13b. TURN RECEIPT BREACH (FAIL-CLOSED permanente).
+//      Quando o Stop hook esgota o recovery sem receipt, ele registra um BREACH
+//      em AUDIT_LOG.md ("BREACH turno <turn_id>"). Esse BREACH é a prova
+//      determinística de que um turno estratégico fechou sem registro. Enquanto
+//      NÃO existir um Turn Receipt do mesmo turn_id (heading "## Turn Receipt —
+//      <id>" ou token "TURN_ID=<id>") em CONTEXT_LEDGER.md/AUDIT_LOG.md, o estado
+//      é fail-closed. Escrever o receipt resolve o BREACH.
+// ---------------------------------------------------------------------------
+// Resolução de BREACH exige PROVA FORTE — não pode ser satisfeita por uma linha que
+// é, ela própria, um marcador de nochange ou de BREACH (senão um `/anchor-nochange`
+// ou o próprio texto do BREACH "limparia" a dívida de um turno estratégico).
+// Aceita: (a) heading "## Turn Receipt — <id>"; ou (b) token TURN_ID=<id> numa linha
+// que NÃO contém "nochange" nem "BREACH".
+function hasReceipt(turnId) {
+  const id = String(turnId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const heading = new RegExp('^#{1,6}\\s*Turn Receipt\\s*[—–-]\\s*' + id + '\\b', 'm');
+  const inline = new RegExp('TURN_ID\\s*[=:]\\s*' + id + '\\b');
+  for (const rel of ['state/CONTEXT_LEDGER.md', 'audits/AUDIT_LOG.md']) {
+    const txt = read(rel);
+    if (txt == null) continue;
+    if (heading.test(txt)) return true;
+    for (const ln of txt.split(/\r?\n/)) {
+      if (inline.test(ln) && !/nochange/i.test(ln) && !/BREACH/i.test(ln)) return true;
+    }
+  }
+  return false;
+}
+const auditForBreach = read('audits/AUDIT_LOG.md');
+if (auditForBreach) {
+  const seenBreach = new Set();
+  const breachRe = /BREACH\s+turno\s+(T-[0-9a-z]+-[0-9a-f]+)/gi;
+  let mB;
+  while ((mB = breachRe.exec(auditForBreach)) !== null) {
+    const tid = mB[1];
+    if (seenBreach.has(tid)) continue;
+    seenBreach.add(tid);
+    if (!hasReceipt(tid)) {
+      fail('TURN RECEIPT BREACH: turno ' + tid + ' fechou sem Turn Receipt (registrado em AUDIT_LOG.md). ' +
+        'Escreva o Turn Receipt do turn_id (heading "## Turn Receipt — ' + tid + '" ou token TURN_ID=' + tid + ') ' +
+        'em CONTEXT_LEDGER.md ou AUDIT_LOG.md para sair do fail-closed.');
     }
   }
 }

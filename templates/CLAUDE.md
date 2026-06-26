@@ -2,7 +2,16 @@
 
 Este é um workspace de ESTRATÉGIA ancorado. A fonte da verdade NÃO é esta conversa — são os arquivos em `.strategy-anchor/`. Se algo não está nos arquivos, não aconteceu.
 
-## O que fazer no início de TODA sessão
+## Projeto novo? (primeira vez nesta pasta)
+Se ainda não há estado registrado, o usuário vai colar o **Start Prompt** (ver `README.md`, seção "Como começar um novo projeto"). Quando isso acontecer, você deve:
+1. Rodar o ANCHOR LOOP e ler os arquivos canônicos; detectar se o projeto está **vazio**.
+2. Classificar o **modo inicial** a partir da fala dele: Brainstorm (fase 3) / Contexto (1) / Discovery (2) / Research (4) / Estratégia (6) / Decisão (7) / Execução (8) / Auditoria (9). Pasta vazia → **Fase 0 (Intake)**.
+3. Fazer **no máximo 5 perguntas** essenciais para calibrar (menos, se ele já trouxe contexto suficiente).
+4. Registrar automaticamente: contexto inicial em `STATE.md`; fase em `CURRENT_PHASE.md`; hipóteses em `HYPOTHESES.md`; dúvidas em `STATE.md` (Open Questions) / `NEXT_ACTIONS.md`; próximos passos em `NEXT_ACTIONS.md`; decisão clara em `DECISION_LOG.md` + ADR; e o Turn Receipt do turno em `CONTEXT_LEDGER.md`.
+5. **Não tratar hipótese como decisão** — o que não foi batido o martelo entra como hipótese a validar.
+O comando `/anchor-start` é um atalho opcional que carrega esse mesmo fluxo; o caminho principal é o Start Prompt colado.
+
+## O que fazer no início de TODA sessão (projeto já iniciado)
 1. Leia `.strategy-anchor/state/STATE.md` e `.strategy-anchor/state/CURRENT_PHASE.md`.
 2. Rode `node .strategy-anchor/tests/validate.js`. Se exit 2 (FAIL-CLOSED), conserte os arquivos canônicos ANTES de qualquer trabalho novo.
 3. Use `/anchor-resume` para reconstruir o entendimento completo.
@@ -44,10 +53,12 @@ Lista completa: `.strategy-anchor/system/OPERATING_RULES.md`.
 - `brainstorm/`, `execution/`, `handoffs/`, `audits/`, `templates/`, `tests/`, `hooks/`.
 
 ## Comandos (overrides opcionais — o fluxo normal é o AUTO CAPTURE acima)
-`/anchor-status`, `/anchor-load`, `/anchor-decide`, `/anchor-hypo`, `/anchor-research`, `/anchor-phase`, `/anchor-handoff`, `/anchor-resume`, `/anchor-nochange`. Servem para FORÇAR ou ajustar um registro; nenhum é obrigatório no dia a dia.
+`/anchor-start` (atalho para iniciar projeto novo), `/anchor-status`, `/anchor-load`, `/anchor-decide`, `/anchor-hypo`, `/anchor-research`, `/anchor-phase`, `/anchor-handoff`, `/anchor-resume`, `/anchor-nochange`. Servem para FORÇAR ou ajustar um registro; nenhum é obrigatório no dia a dia.
 
-## Turn Update Gate (a rede de segurança do auto-capture)
-A cada prompt, o hook `UserPromptSubmit` classifica o turno (decisão/hipótese/evidência/mudança/ação/exploratório) e grava `runtime/current_turn.json` com a sugestão. Se o turno parece estratégico e fecha SEM tocar nenhum arquivo canônico, o hook `Stop` falha fechado (exit 2) e te lembra de capturar. Isso existe porque o auto-capture é SEU trabalho: o gate só cobra que você o fez. Se o turno realmente foi só exploração, rode `/anchor-nochange` — nunca para decisão, hipótese, evidência ou mudança de direção.
+## Turn Receipt Gate (a rede de segurança do auto-capture)
+A cada prompt, o hook `UserPromptSubmit` classifica o turno (decisão/hipótese/evidência/mudança/ação/exploratório) e grava `runtime/current_turn.json` com um `turn_id` único + a sugestão. O contexto injetado te diz o id ("registre `TURN_ID=<id>`..."). Se o turno parece estratégico, ele tem de terminar com um **Turn Receipt** desse `turn_id` — um heading `## Turn Receipt — <id>` ou um token `TURN_ID=<id>` em `state/CONTEXT_LEDGER.md` ou `audits/AUDIT_LOG.md`. Senão, o hook `Stop` falha fechado (exit 2) e te força a capturar.
+
+**Tocar arquivo (mtime) NÃO basta** — só o Turn Receipt prova o registro. **`stop_hook_active` não é bypass:** se você insistir em fechar sem receipt, depois de algumas tentativas o Stop grava `BREACH turno <id>` em `AUDIT_LOG.md` e para de forma explícita; o `anchor-doctor` então falha fechado até alguém escrever o receipt do `<id>`. Janela nova não apaga a dívida. Se o turno realmente foi só exploração, rode `/anchor-nochange` (grava um Turn Receipt `nochange`) — nunca para decisão, hipótese, evidência ou mudança de direção.
 
 ## Fim de sessão
 Antes de encerrar, garanta que `HANDOFF.md` e `STATE.md` reflitam o estado atual — o agente atualiza isso automaticamente (AUTO CAPTURE). O que não for persistido se perde na próxima janela. `/anchor-handoff` é só um atalho opcional para forçar o ritual.

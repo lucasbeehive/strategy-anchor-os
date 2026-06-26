@@ -27,6 +27,7 @@ const sa = path.join(root, '.strategy-anchor');
 const stopJs = path.join(sa, 'hooks', 'stop.js');
 const ctPath = path.join(sa, 'runtime', 'current_turn.json');
 const canonForTouch = path.join(sa, 'execution', 'NEXT_ACTIONS.md');
+const ledgerPath = path.join(sa, 'state', 'CONTEXT_LEDGER.md');
 
 function runStop() {
   // retorna o exit code do Stop hook (0 ou 2)
@@ -66,37 +67,48 @@ if (!fs.existsSync(stopJs)) {
 
 console.log('Turn Update Gate — testes (root: ' + root + ')');
 
-// --- NEGATIVO: turno estratégico sem nenhum canônico tocado depois do prompt ---
-// Coloca o timestamp do prompt no FUTURO em relação às mtimes atuais dos arquivos,
-// garantindo que nenhum canônico aparece como "tocado depois".
-const future = Date.now() + 60 * 60 * 1000; // +1h
-writeTurn({
-  timestamp: new Date(future).toISOString(),
-  timestamp_ms: future,
-  prompt_hash: 'test',
-  prompt_summary: 'decisao estrategica de teste',
-  strategic_likely: true,
-  reason: 'teste negativo',
-  requires_update: true,
-});
-check('negativo: Stop sai exit 2 (nenhum canônico atualizado)', runStop() === 2);
+// backup do ledger (o caso positivo escreve um Turn Receipt; restauramos no fim)
+const ledgerBak = fs.existsSync(ledgerPath) ? fs.readFileSync(ledgerPath, 'utf8') : null;
 
-// --- POSITIVO: mesmo turno, mas agora um canônico é tocado DEPOIS do prompt ---
+// --- NEGATIVO 1: turno estratégico SEM receipt e SEM canônico tocado -> exit 2 ---
+const future = Date.now() + 60 * 60 * 1000; // +1h (prompt no futuro)
+writeTurn({
+  turn_id: 'T-neg-aaaa', timestamp: new Date(future).toISOString(), timestamp_ms: future,
+  prompt_hash: 'test', prompt_summary: 'decisao estrategica de teste',
+  strategic_likely: true, reason: 'teste negativo', requires_update: true,
+  recovery_attempts: 0, status: 'pending',
+});
+check('negativo: Stop sai exit 2 (sem receipt, nenhum canônico atualizado)', runStop() === 2);
+
+// --- NEGATIVO 2: mtime SOZINHO não basta (toca canônico, mas NÃO escreve receipt) ---
 const past = Date.now() - 60 * 60 * 1000; // -1h (prompt no passado)
 writeTurn({
-  timestamp: new Date(past).toISOString(),
-  timestamp_ms: past,
-  prompt_hash: 'test',
-  prompt_summary: 'decisao estrategica de teste',
-  strategic_likely: true,
-  reason: 'teste positivo',
-  requires_update: true,
+  turn_id: 'T-neg-bbbb', timestamp: new Date(past).toISOString(), timestamp_ms: past,
+  prompt_hash: 'test', prompt_summary: 'decisao estrategica de teste',
+  strategic_likely: true, reason: 'teste mtime', requires_update: true,
+  recovery_attempts: 0, status: 'pending',
 });
-// toca NEXT_ACTIONS.md com mtime DEPOIS do timestamp do prompt
-setMtime(canonForTouch, Date.now());
-check('positivo: Stop sai exit 0 (NEXT_ACTIONS atualizado após o prompt)', runStop() === 0);
+setMtime(canonForTouch, Date.now()); // toca NEXT_ACTIONS depois do prompt, sem receipt
+check('negativo: mtime sozinho NÃO basta (sem receipt -> Stop exit 2)', runStop() === 2);
 
-// limpeza: remove o current_turn.json de teste para não poluir a instalação
+// --- POSITIVO: turno estratégico COM Turn Receipt do turn_id -> exit 0 ---
+const tid = 'T-pos-cccc';
+writeTurn({
+  turn_id: tid, timestamp: new Date(past).toISOString(), timestamp_ms: past,
+  prompt_hash: 'test', prompt_summary: 'decisao estrategica de teste',
+  strategic_likely: true, reason: 'teste positivo', requires_update: true,
+  recovery_attempts: 0, status: 'pending',
+});
+// escreve o Turn Receipt citando o turn_id no CONTEXT_LEDGER (prova de registro)
+let lc = fs.readFileSync(ledgerPath, 'utf8');
+if (!lc.endsWith('\n')) lc += '\n';
+fs.writeFileSync(ledgerPath,
+  lc + '\n## Turn Receipt — ' + tid + '\n- Timestamp: ' + new Date().toISOString() +
+  '\n- Classification: decision\n- Files updated: NEXT_ACTIONS.md\n');
+check('positivo: Stop sai exit 0 (Turn Receipt do turn_id presente)', runStop() === 0);
+
+// limpeza: restaura ledger e remove current_turn.json de teste
+if (ledgerBak != null) fs.writeFileSync(ledgerPath, ledgerBak);
 try { fs.unlinkSync(ctPath); } catch (e) {}
 
 console.log('');

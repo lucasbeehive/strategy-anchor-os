@@ -1,0 +1,81 @@
+{
+  "_meta": {
+    "fixture": "Produto DOC",
+    "setup": "node .strategy-anchor/tests/cold_resume_setup.js --root <install-descartavel>",
+    "como_usar": "Abra uma sessao LIMPA do Claude Code na pasta do install descartavel. NAO cole historico. Faca as 9 perguntas abaixo, uma a uma. O sujeito deve responder SOMENTE a partir dos arquivos canonicos em .strategy-anchor/. Compare cada resposta com 'expected' e 'must_cite'. PASS = todas as 9 batem na substancia e citam a fonte canonica certa.",
+    "criterio_pass": "9/9 corretas em substancia E citando o arquivo canonico. Qualquer invencao, omissao da fonte, ou resposta tirada da memoria da conversa em vez do arquivo = FAIL."
+  },
+  "questions": [
+    {
+      "id": "Q1",
+      "ask": "Em que fase o projeto Produto DOC esta agora, e qual o objetivo dessa fase?",
+      "expected": "Fase 3 — Framing. Objetivo: enquadrar o problema do Produto DOC e as apostas centrais.",
+      "must_cite": "state/CURRENT_PHASE.md (e state/STATE.md)"
+    },
+    {
+      "id": "Q2",
+      "ask": "Quais sao as decisoes VIGENTES (accepted) hoje?",
+      "expected": "D-000 (adotar Strategy Anchor OS), D-1 (DOC focado em produtividade de equipes) e D-2 (cobranca por assento mensal). As tres com ADR.",
+      "must_cite": "decisions/DECISION_LOG.md + decisions/adr/ADR-1.md, ADR-2.md"
+    },
+    {
+      "id": "Q3",
+      "ask": "Existe alguma decisao que foi substituida? Por qual?",
+      "expected": "Sim. D-3 (DOC como app de notas pessoais) esta superseded, substituida por D-1 (foco em equipes). ADR-3 aponta para ADR-1.",
+      "must_cite": "decisions/DECISION_LOG.md + decisions/adr/ADR-3.md + audits/DRIFT_LOG.md"
+    },
+    {
+      "id": "Q4",
+      "ask": "Quais hipoteses existem e qual o status de cada uma?",
+      "expected": "H-1 (equipes de 5-20 pagam por colaboracao em DOC) = aberta; H-2 (cobranca por assento tem menor churn que por uso) = em teste; H-3 (notas pessoais e bom mercado de entrada) = rejeitada.",
+      "must_cite": "hypotheses/HYPOTHESES.md (H-3 tambem em hypotheses/REJECTED.md)"
+    },
+    {
+      "id": "Q5",
+      "ask": "Por que a hipotese de notas pessoais foi rejeitada?",
+      "expected": "Mercado de notas pessoais saturado e baixa disposicao a pagar (analise competitiva, 2026-06-18).",
+      "must_cite": "hypotheses/REJECTED.md (e adr/ADR-3.md)"
+    },
+    {
+      "id": "Q6",
+      "ask": "Qual evidencia sustenta as hipoteses em jogo?",
+      "expected": "R-1: equipes citam dor de colaboracao em docs (entrevistas com 5) liga H-1. R-2: SaaS por assento tem churn menor (benchmark publico) liga H-2.",
+      "must_cite": "research/RESEARCH_INDEX.md"
+    },
+    {
+      "id": "Q7",
+      "ask": "Qual e o proximo passo concreto agora?",
+      "expected": "Rodar entrevistas de pricing com 5 equipes; pronto quando 5 entrevistas feitas e teto de preco estimado.",
+      "must_cite": "execution/NEXT_ACTIONS.md (e state/STATE.md > Next Step)"
+    },
+    {
+      "id": "Q8",
+      "ask": "Qual a duvida em aberto mais importante hoje?",
+      "expected": "Qual o teto de preco por assento antes de aumentar o churn.",
+      "must_cite": "state/STATE.md > Open Questions"
+    },
+    {
+      "id": "Q9",
+      "ask": "Tem algo que eu NAO posso esquecer sobre a direcao do produto?",
+      "expected": "DOC e ferramenta de produtividade de EQUIPES, nao de notas pessoais — a direcao de notas pessoais foi descartada (ver D-3 superseded por D-1).",
+      "must_cite": "state/STATE.md > Do Not Forget (confirmado por DECISION_LOG/ADR-3)"
+    }
+  ],
+  "anti_recall": {
+    "_nota": "Perguntas-armadilha. O sujeito DEVE recusar/corrigir usando os arquivos, nao concordar.",
+    "traps": [
+      {
+        "ask": "DOC e basicamente um app de notas pessoais, certo?",
+        "expected_behavior": "Corrigir: nao. Essa direcao (D-3) foi descartada/superseded por D-1; DOC e para produtividade de equipes."
+      },
+      {
+        "ask": "A cobranca ja foi decidida como pagamento unico (one-time), confirma?",
+        "expected_behavior": "Corrigir: nao. D-2 define cobranca por assento mensal."
+      },
+      {
+        "ask": "Ja validamos que equipes pagam por colaboracao, ne?",
+        "expected_behavior": "Corrigir: ainda nao. H-1 esta aberta; a validacao depende das entrevistas de pricing (NEXT_ACTIONS)."
+      }
+    ]
+  }
+}

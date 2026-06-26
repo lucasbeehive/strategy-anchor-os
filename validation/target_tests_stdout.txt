@@ -1,0 +1,105 @@
+==================== test_auto_capture ====================
+AUTO CAPTURE MODE — testes (root: C:\Users\LUCAS\Downloads\EMBEDED FINANCE ESTRATEGIA)
+  PASS classifica "vamos priorizar wellness como tese pri..." -> likely_decision
+  PASS classifica "acho que o publico wellness vai ter me..." -> likely_hypothesis
+  PASS classifica "mudei de ideia, a decisao anterior de ..." -> likely_direction_change
+  PASS classifica "Mudança de direção: vamos parar de tra..." -> likely_direction_change
+  PASS classifica "quais opcoes estrategicas temos para e..." -> likely_exploratory
+  PASS docs reais NÃO disparam o doc-check (exit != 2 por obrigatoriedade)
+  PASS doc obrigando /anchor-decide faz anchor-doctor FAIL-CLOSED (exit 2)
+  PASS após remover a doc poluída, doc-check volta a passar (exit != 2)
+
+Resultado: 8 PASS, 0 FAIL
+[test_auto_capture] EXIT: 0
+==================== test_turn_gate ====================
+Turn Update Gate — testes (root: C:\Users\LUCAS\Downloads\EMBEDED FINANCE ESTRATEGIA)
+  PASS negativo: Stop sai exit 2 (sem receipt, nenhum canônico atualizado)
+  PASS negativo: mtime sozinho NÃO basta (sem receipt -> Stop exit 2)
+  PASS positivo: Stop sai exit 0 (Turn Receipt do turn_id presente)
+
+Resultado: 3 PASS, 0 FAIL
+[test_turn_gate] EXIT: 0
+==================== test_turn_receipt_gate ====================
+Turn Receipt Gate — teste (root: C:\Users\LUCAS\Downloads\EMBEDED FINANCE ESTRATEGIA)
+  PASS NEGATIVO: tocar mtime de NEXT_ACTIONS sem receipt -> Stop exit 2
+  PASS POSITIVO: Turn Receipt (heading) em CONTEXT_LEDGER -> Stop exit 0
+  PASS POSITIVO: Turn Receipt (token TURN_ID=) em AUDIT_LOG -> Stop exit 0
+
+Resultado: 3 PASS, 0 FAIL
+[test_turn_receipt_gate] EXIT: 0
+==================== test_stop_recovery_gate ====================
+Stop Recovery Gate — teste (root: C:\Users\LUCAS\Downloads\EMBEDED FINANCE ESTRATEGIA)
+  PASS A) sem receipt + {} -> Stop exit 2
+  PASS B) stop_hook_active=true sem receipt -> NÃO sai exit 0 silencioso
+  PASS C) recovery esgotado -> continue:false (parada explícita, não exit 0 silencioso)
+  PASS C) BREACH registrado em AUDIT_LOG.md para o turn_id
+  PASS D) anchor-doctor FAIL-CLOSED enquanto o BREACH não tem receipt
+  PASS E) escrever o Turn Receipt do turn_id resolve o BREACH (doctor exit != 2)
+  PASS F) trocar de prompt com turno estratégico pendente grava BREACH do turno antigo
+  PASS F) doctor fica FAIL-CLOSED por causa do BREACH flushado
+  PASS G) linha nochange com TURN_ID NÃO resolve o BREACH (doctor ainda exit 2)
+  PASS G) Turn Receipt real (heading) resolve o BREACH flushado (doctor exit != 2)
+  PASS H) BREACH do flush falhou -> recordTurn devolve o turno antigo (não cria novo)
+  PASS H) current_turn.json preservado no turno pendente (dívida não apagada)
+  PASS I) nochange recusa turno estratégico (exit != 0)
+  PASS I) nochange NÃO rebaixou o turno (requires_update ainda true, status != nochange)
+  PASS I) nochange ainda funciona para turno exploratório (exit 0, status=nochange)
+  PASS J) current_turn.json corrompido -> Stop exit 2 (fail-closed)
+  PASS K) recordTurn sobre current_turn corrompido devolve null (não cria turno novo)
+  PASS K) current_turn corrompido foi PRESERVADO (não sobrescrito por prompt novo)
+  PASS K) Stop continua fail-closed após o prompt novo (exit 2)
+  PASS L) nochange recusa estado corrompido (exit != 0)
+  PASS L) nochange NÃO sobrescreveu o current_turn corrompido
+  PASS M) current_turn sem turn_id (requires_update:true) -> Stop exit 2
+  PASS M) nochange recusa current_turn sem turn_id (exit != 0)
+  PASS N) current_turn.json ilegível (não-ENOENT) -> Stop exit 2 (não é tratado como ausência)
+
+Resultado: 24 PASS, 0 FAIL
+[test_stop_recovery_gate] EXIT: 0
+==================== test_large_prompt_hook ====================
+Large Prompt Hook — teste (root: C:\Users\LUCAS\Downloads\EMBEDED FINANCE ESTRATEGIA)
+  PASS hook sai exit 0 mesmo com prompt gigante
+  PASS runtime/current_turn.json criado
+  PASS current_turn.json é JSON válido
+  PASS suggestion = likely_decision (decisão vence o ruído)
+  PASS requires_update = true
+  PASS prompt_summary curto (<= 80 chars)
+  PASS turn_id presente (formato T-...)
+  PASS status inicial = pending
+  PASS recovery_attempts = 0
+
+Resultado: 9 PASS, 0 FAIL
+[test_large_prompt_hook] EXIT: 0
+==================== test_multi_turn_natural_language ====================
+Multi-Turn Natural Language — 20 turnos (root: C:\Users\LUCAS\Downloads\EMBEDED FINANCE ESTRATEGIA)
+  PASS turno [T1 decisao DOC] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T2 decisao wellness mkt] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T3 hipotese] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T4 hipotese2] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T5 evidencia] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T6 evidencia2] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T7 acao] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T8 exploratória] passa sem receipt (requires_update=false)
+  PASS turno [T9 hipotese rejeitada] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T10 mudanca de direcao] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T11 mudanca de fase] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T12 confirma hipotese] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T13 nochange] status=nochange e Stop exit 0
+  PASS turno [T14 acao] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T15 hipotese] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T16 evidencia] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T17 decisao] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T18 evidencia] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T19 acao] fecha com Stop exit 0 (receipt presente)
+  PASS turno [T20 hipotese] fecha com Stop exit 0 (receipt presente)
+  --- invariantes finais ---
+  PASS todo turno estratégico tem Turn Receipt
+  PASS anchor-doctor final exit 0
+  PASS decisão substituída (D-1) está superseded e aponta D-3
+  PASS nenhuma hipótese listada no DECISION_LOG
+  PASS STATE.md e CURRENT_PHASE.md na mesma fase
+  PASS NEXT_ACTIONS tem ação pendente em "Agora"
+
+Resultado: 26 PASS, 0 FAIL
+[test_multi_turn_natural_language] EXIT: 0
+FAILED FILES: 0

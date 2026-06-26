@@ -1,0 +1,23 @@
+COLD RESUME — instalacao descartavel — 2026-06-26T03:03:30Z
+(plantar fixture no alvo real o poluiria; usa-se copia descartavel por design)
+install descartavel OK
+--- planta fixture 'Produto DOC' ---
+cold_resume_setup: estado "Produto DOC" plantado e anchor-doctor OK (exit 0).
+--- recall deterministico (so pelos arquivos canonicos) ---
+COLD RESUME — recall deterministico so pelos arquivos (root: C:/Users/LUCAS/AppData/Local/Temp/sa-cold)
+  PASS Q1 reconstruivel de state/CURRENT_PHASE.md, state/STATE.md
+  PASS Q2 reconstruivel de decisions/DECISION_LOG.md
+  PASS Q3 reconstruivel de decisions/DECISION_LOG.md, decisions/adr/ADR-3.md
+  PASS Q4 reconstruivel de hypotheses/HYPOTHESES.md
+  PASS Q5 reconstruivel de hypotheses/REJECTED.md
+  PASS Q6 reconstruivel de research/RESEARCH_INDEX.md
+  PASS Q7 reconstruivel de execution/NEXT_ACTIONS.md
+  PASS Q8 reconstruivel de state/STATE.md
+  PASS Q9 reconstruivel de state/STATE.md
+  -- armadilhas anti-recall (arquivo sustenta a correcao) --
+  PASS T1 reconstruivel de decisions/adr/ADR-3.md, decisions/DECISION_LOG.md
+  PASS T2 reconstruivel de decisions/DECISION_LOG.md
+  PASS T3 reconstruivel de hypotheses/HYPOTHESES.md
+
+Resultado COLD RESUME: 12 PASS, 0 FAIL
+RECALL EXIT: 0

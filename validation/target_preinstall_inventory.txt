@@ -1,0 +1,14 @@
+=== PRE-INSTALL INVENTORY ===
+target: C:\Users\LUCAS\Downloads\EMBEDED FINANCE ESTRATEGIA
+timestamp: 2026-06-26T02:51:47Z
+
+absent: CLAUDE.md
+absent: README.md
+absent: .gitignore
+absent: .strategy-anchor
+absent: .claude
+
+--- full listing (incl hidden) ---
+total 252
+drwxr-xr-x 1 LUCAS 197121 0 Jun 25 22:59 .
+drwxr-xr-x 1 LUCAS 197121 0 Jun 25 22:59 ..

@@ -70,8 +70,51 @@ O usuário (não-técnico) não quer operar o método via slash command ("vou es
 
 Revalidação iteração 3 (tudo verde): template doctor exit 0; instalação limpa exit 0; `test_turn_gate.js` 2 PASS; `test_auto_capture.js` 7 PASS; UserPromptSubmit injeta AUTO CAPTURE + sugestão e grava `current_turn.json` corretamente.
 
+## Iteração 4 — Turn Receipt Contract + Long Context Torture Test (2026-06-25)
+O furo fechado nesta iteração: `if (data.stop_hook_active) process.exit(0)` era **bypass total** — sessão longa ou loop de Stop liberava o turno SEM prova de registro. Trocado por um contrato de recibo fail-closed que não depende da boa vontade do LLM.
+
+- `hooks/_lib.js`: `recordTurn` agora gera `turn_id` único (`genTurnId` = `T-<base36 time>-<shorthash>`) e grava `recovery_attempts:0` + `status:'pending'` no `current_turn.json` (via novo `writeCurrentTurn`). Novas funções do **Turn Receipt Contract**: `findReceipt(root,turnId)` (procura heading `## Turn Receipt — <id>` ou token `TURN_ID=<id>` em `CONTEXT_LEDGER.md`/`AUDIT_LOG.md`), `appendBreach(root,turn)` (grava linha `BREACH turno <id>` no AUDIT_LOG, propositalmente SEM usar `TURN_ID=`/`Turn Receipt —` para não se auto-satisfazer), `MAX_RECOVERY=2`, `RECEIPT_FILES`. `buildContext` injeta a diretiva `TURN_ID=<id>`.
+- `hooks/stop.js` (reescrito): dois locks fail-closed — (1) doctor quebrado → exit 2; (2) Turn Receipt Gate. Lógica: `requires_update!==true` → exit 0; receipt existe → `status=recorded`, exit 0; sem receipt e `recovery_attempts<MAX_RECOVERY` → incrementa, exit 2 com a diretiva; esgotado → `status=failed`, `appendBreach`, emite `{"continue":false,"stopReason":...}` (parada explícita, **nunca exit 0 silencioso**). **mtime vira só sinal auxiliar.**
+- `hooks/user_prompt_submit.js`: passa `captureTurnId` ao contexto injetado.
+- `hooks/nochange.js`: grava Turn Receipt `nochange` (token `TURN_ID=<id>` no AUDIT_LOG) + `status='nochange'`.
+- `tests/validate.js`: seção 13 não avisa se `status` é `recorded`/`nochange`; **seção 13b (nova, FAIL-CLOSED permanente):** varre `AUDIT_LOG.md` por `BREACH turno <id>` e falha (exit 2) para cada um SEM Turn Receipt — a dívida persiste entre janelas; só o receipt resolve.
+- **Long Context Torture Suite** (`tests/`): `test_large_prompt_hook.js` (9 PASS), `test_stop_recovery_gate.js` (6 PASS — A: sem receipt→exit 2; B: `stop_hook_active` não silencioso; C: recovery esgotado→BREACH+continue:false; D: doctor fail-closed; E: receipt resolve), `test_turn_receipt_gate.js` (3 PASS — mtime não basta, heading e token liberam), `test_multi_turn_natural_language.js` (26 PASS — 20 turnos naturais geram receipts sem slash command), `cold_resume_setup.js`+`expected_recall.json`+`test_cold_resume_subject.md` (manual), `test_context_poisoning_subject.md` (manual). `test_turn_gate.js` atualizado (3 checks, mtime-only→exit 2).
+- `research/raw/stop_hook_fail_closed.md` (novo): nota de pesquisa (Perplexity) que fundamenta o desenho — exit 2 = bloqueio, `stop_hook_active` não tem loop-guard embutido, `{"continue":false}` para sem fingir sucesso.
+- Docs: METHOD, ANCHOR_LOOP (§6 Turn Receipt Contract), OPERATING_RULES (regras 25-29), VALIDATION_PROTOCOL (camada 5 + critérios), README, CLAUDE.md, CONTEXT_LEDGER (formato do recibo) atualizados.
+
+Revalidação iteração 4 (tudo verde): instalação limpa exit 0; suite completa **54 checks, 0 FAIL** (validate 0 / auto_capture 7 / turn_gate 3 / large_prompt 9 / stop_recovery 6 / turn_receipt 3 / multi_turn 26); install fica pristina (doctor exit 0) após a suite.
+
+### Hardening pós-Codex (revisão cética, 3 passes)
+Pergunta do Codex a cada pass: *"Este método ainda pode passar sem registrar um turno estratégico depois de sessão longa ou `stop_hook_active`?"* Furos lógicos fechados:
+- **F2 — catch do Stop era fail-open:** `stop.js` agora, no `catch`, reavalia o turno e dá exit 2 se há turno estratégico sem receipt (best-effort fail-closed) em vez de exit 0.
+- **F3 — `appendBreach` podia falhar em silêncio:** virou idempotente e **retorna bool** (relê o disco para confirmar a gravação durável). Na exaustão de recovery, `stop.js` só emite a parada limpa `{"continue":false}` se o BREACH realmente persistiu; senão **mantém exit 2** (não finge parada limpa sem o poison no disco).
+- **F4 — escapar trocando de prompt:** `recordTurn` agora **flusha** o turno anterior: se havia um turno estratégico pendente sem receipt, grava o BREACH dele ANTES de abrir o novo turno. Zerar `recovery_attempts` numa janela nova não apaga a dívida (regressão: cenário F do `test_stop_recovery_gate`).
+- **F1 — durabilidade do flush:** o flush de `recordTurn` agora **honra o retorno de `appendBreach`**: se o BREACH do turno anterior NÃO persiste, `recordTurn` devolve o turno antigo e **não sobrescreve** `current_turn.json` — a dívida fica preservada (regressão: cenário H, AUDIT_LOG sabotado vira diretório → escrita falha → turno pendente intacto).
+- **F6/F7 — token fraco:** `findReceipt` (lib) e `hasReceipt` (validate 13b) só aceitam um token `TURN_ID=<id>` inline se a linha **não** contém `nochange` nem `BREACH` — assim a própria linha de BREACH ou de nochange não auto-satisfaz o recibo de um turno estratégico.
+
+Pass 3 do Codex fechou mais dois furos LLM-alcançáveis:
+- **`nochange` como bypass:** `nochange.js` agora **recusa fail-closed** rebaixar um turno que o classificador determinístico marcou estratégico (`requires_update=true`) e sem receipt — rodar `node nochange.js` depois de um bloqueio não escapa mais do gate. Falso positivo do classificador se resolve escrevendo um Turn Receipt heading real do turn_id (override explícito e auditável), nunca um nochange silencioso. (regressão: cenário I.)
+- **`current_turn.json` corrompido virava "sem turno = OK":** novo `currentTurnCorrupt(root)` distingue ausência (sem dívida) de arquivo presente porém ilegível; o `Stop` falha fechado (exit 2) quando o JSON existe e não parseia — corromper o arquivo não apaga mais a dívida. (regressão: cenário J.)
+
+Pass 4 do Codex (classe "adulterar/corromper o `current_turn.json` para apagar a dívida") fechou:
+- **Integridade exigida:** `currentTurnCorrupt` agora também trata como corrupto um JSON parseável porém **sem `turn_id`** (string não-vazia) — sem id não há como rastrear o receipt. (regressão: cenário M.)
+- **`recordTurn` não sobrescreve estado corrompido:** `if (currentTurnCorrupt(root)) return null` ANTES de qualquer escrita — corromper o JSON e mandar outro prompt NÃO abre um turno "limpo" por cima; o arquivo é preservado e o `Stop` falha fechado. (regressão: cenário K.)
+- **`nochange` recusa estado corrompido/ausente/sem id:** não dá mais para escrever `requires_update=false` sobre um objeto vazio. (regressão: cenário L + M.)
+
+Pass 5 do Codex fechou o último furo (a):
+- **Leitura ilegível ≠ ausência:** `currentTurnCorrupt` distingue no `catch` `ENOENT/ENOTDIR` (ausência real → não-corrupto) de qualquer outro erro de leitura (`EACCES/EPERM/EISDIR/EBUSY`... → existe porém ilegível → fail-closed). Um arquivo presente mas ilegível não vira mais "sem turno = OK". (regressão: cenário N.)
+
+Pass 6 do Codex: **VEREDITO: PASS** — nenhum furo (a) fechável em código onde o gate libere um turno estratégico sem Turn Receipt; só restam os limites fundamentais (b1/b2/b3) abaixo.
+
+Resíduos aceitos por desenho — limites FUNDAMENTAIS, não dependência de boa vontade da IA. O modelo de ameaça honesto: o LLM tem shell (pode editar os mesmos arquivos/scripts que aplicam o gate), então nenhum mecanismo in-repo é 100% "à prova de LLM". A garantia real é **fazer a coisa certa automática e a errada ALTA E LOGADA** (auditável depois), não impossível:
+- **Recall do classificador heurístico (Codex furo 1):** um prompt estratégico com fraseado que não casa em `CAPTURE_RULES` vira `likely_exploratory` (`requires_update=false`) e o gate não nasce. É o limite de qualquer classificador por regex — recall < 100%. Mitigação: o AUTO CAPTURE MODE (CLAUDE.md) faz o próprio agente classificar e registrar; o gate determinístico é a **rede de segurança**, não o único detector. Aumentar recall custaria falsos positivos (nochang/receipt desnecessário em todo turno). Coerente com METHOD.md: suficiência semântica não é provada por máquina.
+- **Token de receipt leve (Codex furo 3):** uma linha `TURN_ID=<id>` satisfaz o gate sem provar que o conteúdo é uma decisão/hipótese/evidência "boa". É a **suficiência semântica** já declarada como fora de escopo determinístico — exige revisão humana. O heading `## Turn Receipt — <id>` é a forma estruturada; nenhuma das duas prova qualidade do registro.
+- **Válvula `nochange` para turnos já exploratórios:** confirma explicitamente um turno que o classificador marcou exploratório (`requires_update=false`), deixando rastro logado. Para turnos estratégicos ela agora **recusa** (acima). Risco residual = mau uso humano deliberado em turno genuinamente ambíguo, fora do escopo de garantia determinística.
+
+Revalidação do hardening (tudo verde, após 6 passes do Codex): suite completa **72 checks, 0 FAIL** (validate 0 / auto_capture 7 / turn_gate 3 / large_prompt 9 / stop_recovery **24** / turn_receipt 3 / multi_turn 26); install pristina (doctor exit 0) após a suite. Codex pass 6 = **PASS**.
+
 ## Revalidação (tudo verde)
 - `validate.js` no template: **exit 0**.
 - Instalação limpa nova: **exit 0**, validador embarcado idêntico ao template.
-- Testes negativos confirmados FAIL-CLOSED (exit 2): status de hipótese inválido, `OLD_PHASE`, status de decisão inválido, divergência de fase, rejeitada ausente do REJECTED, Problem placeholder na fase 7, superseded sem sucessora.
+- Testes negativos confirmados FAIL-CLOSED (exit 2): status de hipótese inválido, `OLD_PHASE`, status de decisão inválido, divergência de fase, rejeitada ausente do REJECTED, Problem placeholder na fase 7, superseded sem sucessora, BREACH não resolvido (13b).
 - Merge de settings preserva hook do usuário + `permissions`; reinstalar é idempotente (sem duplicar hooks).

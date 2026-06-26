@@ -6,7 +6,7 @@
  * Transforma QUALQUER pasta num workspace de estratégia ancorado:
  *   - copia .strategy-anchor/ (sistema, estado, decisões, hipóteses, etc.)
  *   - copia/mescla .claude/ (commands + settings.json com hooks)
- *   - cria CLAUDE.md (com backup se já existir)
+ *   - cria CLAUDE.md e README.md (com backup se já existirem)
  *   - NUNCA sobrescreve arquivo existente sem backup
  *   - detecta instalação prévia
  *   - registra tudo em .strategy-anchor/audits/INSTALL_LOG.md
@@ -150,6 +150,27 @@ if (fs.existsSync(srcClaudeMd)) {
     }
   } else {
     copyFile(srcClaudeMd, dstClaudeMd);
+    created++;
+  }
+}
+
+// ---------------- README.md (com backup) ----------------
+const srcReadme = path.join(SRC, 'README.md');
+if (fs.existsSync(srcReadme)) {
+  const dstReadme = path.join(DST, 'README.md');
+  if (fs.existsSync(dstReadme)) {
+    // não sobrescreve README do usuário: faz backup e ANEXA o bloco se ainda não tiver
+    const cur = opt.dryRun ? '' : fs.readFileSync(dstReadme, 'utf8');
+    if (cur.includes('Strategy Anchor OS')) {
+      note('README.md já referencia o Strategy Anchor OS — mantido.');
+    } else {
+      backup(dstReadme);
+      const add = '\n\n---\n\n' + fs.readFileSync(srcReadme, 'utf8');
+      if (!opt.dryRun) fs.appendFileSync(dstReadme, add);
+      note('README.md existente: anexado bloco do Strategy Anchor OS (Como começar).');
+    }
+  } else {
+    copyFile(srcReadme, dstReadme);
     created++;
   }
 }

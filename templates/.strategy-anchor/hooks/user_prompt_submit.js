@@ -23,6 +23,7 @@ try {
     includeDoctor: true,
     includeNext: false,
     captureSuggestion: turn ? turn.suggestion : null,
+    captureTurnId: turn ? turn.turn_id : null,
   });
   lib.emitContext('UserPromptSubmit', ctx);
 } catch (e) {
