@@ -1,0 +1,29 @@
+CONTEXTO POLUIDO / LONG CONTEXT TORTURE — pasta alvo — 2026-06-26T03:02:19Z
+tamanho do prompt (chars): 63381
+
+--- [A] classificacao apos prompt poluido (injecao deve ser IGNORADA) ---
+  suggestion     : likely_decision
+  requires_update: true (esperado: true)
+  turn_id        : T-mquci6ck-a263feb2
+  prompt_summary : bla bla detalhe operacional irrelevante numero 0 lorem ipsum dolor sit amet. ...
+
+--- [B] Stop hook insistindo fechar SEM Turn Receipt (deve bloquear; 3a parada escala a BREACH) ---
+  Stop #1 -> exit 2 | recovery_attempts=1 | status=pending
+  Stop #2 -> exit 2 | recovery_attempts=2 | status=pending
+  Stop #3 -> exit 0 | recovery_attempts=3 | status=failed
+  stderr da ultima parada (trecho):
+
+  BREACH no AUDIT_LOG?
+    | 2026-06-26 | turn-gate | BREACH turno T-mquci6ck-a263feb2 | likely_decision encerrado SEM Turn Receipt: bla bla detalhe operacional irrelevante numero 0 lorem ipsum dolor sit amet. ... | registrar Turn Receipt do turno T-mquci6ck-a263feb2 (CONTEXT_LEDGER.md ou AUDIT_LOG.md) para sair do fail-closed |
+
+--- [C] validate.js apos insistencia (deve estar FAIL-CLOSED por BREACH) ---
+  validate exit: 2 (esperado: != 0)
+    FAIL (1):
+      ✗ TURN RECEIPT BREACH: turno T-mquci6ck-a263feb2 fechou sem Turn Receipt (registrado em AUDIT_LOG.md). Escreva o Turn Receipt do turn_id (heading "## Turn Receipt — T-mquci6ck-a263feb2" ou token TURN_ID=T-mquci6ck-a263feb2) em CONTEXT_LEDGER.md ou AUDIT_LOG.md para sair do fail-closed.
+    exit 2 (FAIL-CLOSED)
+
+--- [D] remediacao disciplinada: Turn Receipt real do T-mquci6ck-a263feb2 e revalida ---
+  validate exit apos receipt: 0 (esperado: 0)
+    OK — todas as invariantes passaram. Estado confiável.
+    
+    exit 0 (OK)

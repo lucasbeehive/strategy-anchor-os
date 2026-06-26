@@ -166,6 +166,9 @@ const CAPTURE_RULES = [
     /\bnova direcao\b/, /\bvamos pivotar\b/, /\bpivotar\b/, /\bisso invalida\b/,
     /\bisso contradiz\b/, /\bmuda para\b/, /\bfica suspens[oa]\b/, /\bsuspende[r]? a decisao\b/,
     /\bnao vamos mais\b/,
+    // o proprio nome da categoria precisa ser gatilho: um turno aberto com
+    // "mudanca de direcao" / "mudar de direcao" e estrategico por definicao.
+    /\bmudanca de direcao\b/, /\bmuda(r|ndo|mos)? de direcao\b/, /\bvirada de direcao\b/,
   ]},
   { cat: 'likely_decision', res: [
     /\bvamos fazer\b/, /\bfech(a|ou) assim\b/, /\bdecidi(mos|do|r)?\b/,

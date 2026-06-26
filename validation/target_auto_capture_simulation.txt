@@ -1,0 +1,22 @@
+AUTO CAPTURE — simulacao na pasta alvo (sem slash command) — 2026-06-26T02:59:47Z
+==================== 1-DECISAO embedded finance ====================
+PROMPT: Decidi que vamos focar o produto de embedded finance no nicho de fintechs B2B em vez de varejo, porque o ciclo de integração é mais previsível e o ticket é maior.
+  suggestion     : likely_decision
+  requires_update: true
+  turn_id        : T-mqucexbw-2706c472
+  status         : pending
+
+==================== 2-HIPOTESE wellness ====================
+PROMPT: Minha hipótese é que oferecer um benefício de wellness financeiro dentro do app aumenta a retenção dos usuários ativos em pelo menos 15%.
+  suggestion     : likely_hypothesis
+  requires_update: true
+  turn_id        : T-mqucexg5-fe7064ab
+  status         : pending
+
+==================== 3-MUDANCA DE DIRECAO doc ====================
+PROMPT: Mudança de direção: vamos parar de tratar o DOC como canal secundário e passar a usá-lo como porta de entrada principal de aquisição.
+  suggestion     : likely_direction_change
+  requires_update: true
+  turn_id        : T-mqucexk6-e16286af
+  status         : pending
+

@@ -52,6 +52,11 @@ const cases = [
     expect: 'likely_direction_change', requires: true,
   },
   {
+    // o proprio nome da categoria tem de ser gatilho (regressao: antes escapava p/ exploratory)
+    prompt: 'Mudança de direção: vamos parar de tratar o DOC como canal secundário e passar a usá-lo como porta de entrada principal de aquisição.',
+    expect: 'likely_direction_change', requires: true,
+  },
+  {
     prompt: 'quais opcoes estrategicas temos para esse cenario?',
     expect: 'likely_exploratory', requires: false,
   },

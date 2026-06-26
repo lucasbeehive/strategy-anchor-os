@@ -1,0 +1,8 @@
+=== validate.js ===
+anchor-doctor — Strategy Anchor OS
+raiz: C:\Users\LUCAS\Downloads\EMBEDED FINANCE ESTRATEGIA
+
+OK — todas as invariantes passaram. Estado confiável.
+
+exit 0 (OK)
+validate EXIT: 0
