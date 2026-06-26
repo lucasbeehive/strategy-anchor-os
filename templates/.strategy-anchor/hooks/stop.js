@@ -38,10 +38,13 @@ try {
       : (Date.parse(turn.timestamp || '') || 0);
     const updated = lib.anyCanonUpdatedAfter(root, since);
     if (!updated) {
+      const sug = turn.suggestion && turn.suggestion !== 'likely_exploratory' ? turn.suggestion : 'estratégico';
+      // Mensagem dirigida ao CLAUDE (não ao usuário): AUTO CAPTURE MODE é o padrão.
+      // Nunca instruir o usuário a rodar comando manual — a captura é automática.
       process.stderr.write(
-        'TURN UPDATE GATE: este prompt parece estratégico, mas nenhum arquivo canônico foi atualizado. ' +
-        'Atualize os arquivos relevantes ou registre explicitamente que foi uma pergunta exploratória ' +
-        '(use /anchor-nochange).\n'
+        'TURN UPDATE GATE: este turno parece ' + sug + ', mas nenhum arquivo canônico foi atualizado.\n' +
+        'Você (Claude) deve retomar a resposta e atualizar automaticamente os arquivos canônicos apropriados (AUTO CAPTURE MODE). Não peça para o usuário rodar comando manual.\n' +
+        'Se foi realmente só exploração, registre a dúvida/hipótese relevante que surgiu nos arquivos certos.\n'
       );
       process.exit(2);
     }

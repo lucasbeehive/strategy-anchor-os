@@ -7,9 +7,24 @@ Este é um workspace de ESTRATÉGIA ancorado. A fonte da verdade NÃO é esta co
 2. Rode `node .strategy-anchor/tests/validate.js`. Se exit 2 (FAIL-CLOSED), conserte os arquivos canônicos ANTES de qualquer trabalho novo.
 3. Use `/anchor-resume` para reconstruir o entendimento completo.
 
-## ANCHOR LOOP — em todo prompt estratégico
-LOAD → CLASSIFY → CHECK DRIFT → UPDATE → RESPOND → CHECKPOINT.
-Antes de responder, classifique a entrada (contexto novo, decisão, hipótese, evidência, dúvida, mudança de direção, ação, feedback, contradição, pergunta) e REGISTRE no arquivo certo. Detalhe em `.strategy-anchor/system/ANCHOR_LOOP.md`.
+## AUTO CAPTURE MODE — o fluxo PADRÃO (sem slash command)
+O usuário conversa em linguagem natural. VOCÊ (Claude) detecta e registra sozinho — ele NÃO precisa lembrar de comando nenhum. Em todo turno, antes de responder:
+1. Detecte o tipo do input: DECISÃO / HIPÓTESE / EVIDÊNCIA / MUDANÇA DE DIREÇÃO / AÇÃO / pergunta exploratória.
+2. Atualize os arquivos canônicos certos (ver tabela abaixo) ANTES de responder.
+3. Só então responda. NUNCA peça para o usuário rodar `/anchor-decide`, `/anchor-hypo` etc.
+
+Gatilhos (exemplos, não exaustivo):
+- **Decisão:** "vamos fazer isso", "fecha assim", "bate o martelo", "vamos priorizar Y", "tira do escopo", "essa é a direção", "o produto vai ser esse" → `DECISION_LOG.md` + ADR (se dói reverter) + `STATE.md` + `NEXT_ACTIONS.md` (se gera ação) + `HANDOFF.md` + `CONTEXT_LEDGER.md`.
+- **Hipótese:** "acho que...", "talvez...", "minha hipótese é...", "precisamos validar se...", "suspeito que..." → `HYPOTHESES.md` + `STATE.md` + `OPEN_QUESTIONS`/`NEXT_ACTIONS` (se precisa validar).
+- **Evidência/contexto novo:** "descobrimos que...", "a pesquisa mostrou...", "o cliente falou...", "os dados mostram...", "o Codex criticou..." → `RESEARCH_INDEX.md`, ligar à hipótese/decisão/dúvida, `STATE.md`.
+- **Mudança de direção:** "mudei de ideia", "não é mais isso", "vamos pivotar", "isso invalida...", "o caminho anterior caiu" → CHECK DRIFT; se substitui decisão vigente: ADR novo + marcar antiga `superseded` + `DECISION_LOG.md` + `STATE.md` + `NEXT_ACTIONS.md` + `DRIFT_LOG.md`.
+- **Ambíguo:** registre como hipótese "a validar" OU faça UMA pergunta curta ("Registro como decisão vigente ou como hipótese a validar?"). Não trave com interrogatório longo.
+- **Pergunta exploratória** ("quais opções temos?"): pode responder sem mexer em decisão; ainda assim registre a dúvida/hipótese relevante se surgir (ou `IDEAS.md`).
+
+Slash commands são apenas **overrides manuais / emergência** — nunca o caminho obrigatório.
+
+## ANCHOR LOOP — a mecânica por trás do auto-capture
+LOAD → CLASSIFY → CHECK DRIFT → UPDATE → RESPOND → CHECKPOINT. Detalhe em `.strategy-anchor/system/ANCHOR_LOOP.md`.
 
 ## Regras duras (não negociáveis)
 - Decisão sem registro não existe. Decisão `accepted` exige um ADR em `.strategy-anchor/decisions/adr/`.
@@ -28,11 +43,11 @@ Lista completa: `.strategy-anchor/system/OPERATING_RULES.md`.
 - `research/` — RESEARCH_INDEX.md + raw/.
 - `brainstorm/`, `execution/`, `handoffs/`, `audits/`, `templates/`, `tests/`, `hooks/`.
 
-## Comandos
-`/anchor-status`, `/anchor-load`, `/anchor-decide`, `/anchor-hypo`, `/anchor-research`, `/anchor-phase`, `/anchor-handoff`, `/anchor-resume`, `/anchor-nochange`.
+## Comandos (overrides opcionais — o fluxo normal é o AUTO CAPTURE acima)
+`/anchor-status`, `/anchor-load`, `/anchor-decide`, `/anchor-hypo`, `/anchor-research`, `/anchor-phase`, `/anchor-handoff`, `/anchor-resume`, `/anchor-nochange`. Servem para FORÇAR ou ajustar um registro; nenhum é obrigatório no dia a dia.
 
-## Turn Update Gate
-A cada prompt, o hook `UserPromptSubmit` classifica se o turno é estratégico e grava `runtime/current_turn.json`. Se for estratégico e o turno fechar SEM tocar nenhum arquivo canônico, o hook `Stop` falha fechado (exit 2). Registre nos arquivos certos. Se o turno realmente não exige mudança (pergunta exploratória/comando técnico), rode `/anchor-nochange` — nunca para decisão, hipótese, evidência ou mudança de direção.
+## Turn Update Gate (a rede de segurança do auto-capture)
+A cada prompt, o hook `UserPromptSubmit` classifica o turno (decisão/hipótese/evidência/mudança/ação/exploratório) e grava `runtime/current_turn.json` com a sugestão. Se o turno parece estratégico e fecha SEM tocar nenhum arquivo canônico, o hook `Stop` falha fechado (exit 2) e te lembra de capturar. Isso existe porque o auto-capture é SEU trabalho: o gate só cobra que você o fez. Se o turno realmente foi só exploração, rode `/anchor-nochange` — nunca para decisão, hipótese, evidência ou mudança de direção.
 
 ## Fim de sessão
-Sempre rode `/anchor-handoff` antes de encerrar. O que não for persistido se perde na próxima janela.
+Antes de encerrar, garanta que `HANDOFF.md` e `STATE.md` reflitam o estado atual — o agente atualiza isso automaticamente (AUTO CAPTURE). O que não for persistido se perde na próxima janela. `/anchor-handoff` é só um atalho opcional para forçar o ritual.

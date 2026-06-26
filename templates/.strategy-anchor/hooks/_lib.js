@@ -99,8 +99,17 @@ function buildContext(root, opts) {
     lines.push('');
   }
 
+  lines.push('## AUTO CAPTURE MODE (padrão — sem slash command)');
+  lines.push('Capture automaticamente: detecte se este input é DECISÃO / HIPÓTESE / EVIDÊNCIA / MUDANÇA DE DIREÇÃO / AÇÃO e ATUALIZE os arquivos canônicos certos ANTES de responder. NÃO peça para o usuário rodar slash command — eles são apenas overrides manuais.');
+  if (opts.captureSuggestion && opts.captureSuggestion !== 'likely_exploratory') {
+    lines.push('Sugestão heurística deste turno: ' + opts.captureSuggestion + ' -> atualizar: ' + (CAPTURE_HINTS[opts.captureSuggestion] || '(ver ANCHOR_LOOP)') + '.');
+    if (opts.captureSuggestion === 'likely_direction_change') {
+      lines.push('Mudança de direção: rode CHECK DRIFT antes de aceitar; se substitui decisão vigente, crie ADR novo e marque a antiga como superseded.');
+    }
+  }
+  lines.push('');
   lines.push('Lembre o ANCHOR LOOP: LOAD -> CLASSIFY -> CHECK DRIFT -> UPDATE -> RESPOND -> CHECKPOINT.');
-  lines.push('Antes de responder algo estratégico, registre nos arquivos. Decisão sem ADR não existe; hipótese não é decisão.');
+  lines.push('Decisão sem ADR não existe; hipótese não é decisão. Slash commands (/anchor-decide etc.) são opcionais.');
   return lines.join('\n');
 }
 
@@ -138,31 +147,55 @@ const CANON_FOR_GATE = [
   'audits/AUDIT_LOG.md',
 ];
 
-// Sinais heurísticos de prompt estratégico (texto já normalizado: minúsculas, sem acento).
-const STRATEGIC_SIGNALS = [
-  { re: /\bdecis/, label: 'decisão' },
-  { re: /\bdecid/, label: 'decidir' },
-  { re: /\bdecidimos\b/, label: 'decidimos' },
-  { re: /\bhipotes/, label: 'hipótese' },
-  { re: /\bmuda(r|nc|mos)?\b/, label: 'mudança' },
-  { re: /\bnao vamos\b/, label: 'não vamos' },
-  { re: /\bvamos (fazer|seguir|mudar|decidir|testar|rodar)\b/, label: 'vamos fazer' },
-  { re: /\beviden/, label: 'evidência' },
-  { re: /\bpesquis/, label: 'pesquisa' },
-  { re: /\bdescobri\b/, label: 'descobri' },
-  { re: /\bplano\b|\bplanej/, label: 'plano' },
-  { re: /\bproximo passo\b|\bnext step\b/, label: 'próximo passo' },
-  { re: /\bfeedback\b/, label: 'feedback' },
-  { re: /\bcontexto\b/, label: 'contexto novo' },
-  { re: /\bvalida/, label: 'validar' },
-  { re: /\bestrateg/, label: 'estratégia' },
-  { re: /\bproduto\b/, label: 'produto' },
-  { re: /\bmarketing\b/, label: 'marketing' },
-  { re: /\bcomercial\b/, label: 'comercial' },
-  { re: /\bopera(c|ç)/, label: 'operação' },
-  { re: /\bgtm\b/, label: 'GTM' },
-  { re: /\bdoc\b/, label: 'DOC' },
+// AUTO CAPTURE MODE — sinais de intenção por categoria (texto normalizado: minúsculas, sem acento).
+// A ordem das regras É a ordem de prioridade (a primeira que casar vira a sugestão principal).
+// IMPORTANTE: aqui só entram sinais de INTENÇÃO (decisão, hipótese, evidência, mudança de direção,
+// ação). Palavras de tópico soltas (produto, marketing, estratégia) NÃO disparam o gate sozinhas —
+// senão uma pergunta exploratória ("quais opções estratégicas temos?") seria tratada como decisão.
+const CAPTURE_RULES = [
+  { cat: 'likely_direction_change', res: [
+    /\bmudei de ideia\b/, /\bnao e mais isso\b/, /\bvamos trocar\b/, /\btrocar de\b/,
+    /\bisso substitui\b/, /\bsubstitui a\b/, /\besquece o caminho anterior\b/,
+    /\besquece a (ideia|abordagem) anterior\b/, /\bcaminho anterior caiu\b/,
+    /\bnova direcao\b/, /\bvamos pivotar\b/, /\bpivotar\b/, /\bisso invalida\b/,
+    /\bisso contradiz\b/, /\bmuda para\b/, /\bfica suspens[oa]\b/, /\bsuspende[r]? a decisao\b/,
+    /\bnao vamos mais\b/,
+  ]},
+  { cat: 'likely_decision', res: [
+    /\bvamos fazer\b/, /\bfech(a|ou) assim\b/, /\bdecidi(mos|do|r)?\b/,
+    /\bbate[r]? o martelo\b/, /\bmartelo batido\b/, /\bsegue (por )?esse caminho\b/,
+    /\bseguir por esse\b/, /\bvamos seguir\b/, /\bvamos priorizar\b/, /\bpriorizar\b/,
+    /\bcomo secundari[oa]\b/, /\bvira a tese\b/, /\btese principal\b/, /\bessa e a direcao\b/,
+    /\bvamos usar esse posicionamento\b/, /\bo produto vai ser\b/, /\ba estrategia agora e\b/,
+    /\bestrategia agora\b/, /\bvamos focar\b/, /\bfocar em\b/, /\btira(r)? isso do escopo\b/,
+    /\bnao entra mais\b/, /\bfora do escopo\b/, /\bvamos com\b/, /\bdeixa[r]? .* secundari/,
+  ]},
+  { cat: 'likely_evidence', res: [
+    /\bdescobri(mos|u)?\b/, /\bpesquisa mostrou\b/, /\bo cliente (falou|disse)\b/,
+    /\bna call\b/, /\bos? dados mostram\b/, /\bperplexity\b/, /\bcodex\b/,
+    /\bo time (comentou|falou|disse)\b/, /\bmercado parece\b/, /\bteve feedback\b/,
+    /\bfeedback de\b/, /\bsegundo a pesquisa\b/, /\bevidencia\b/,
+  ]},
+  { cat: 'likely_hypothesis', res: [
+    /\bacho que\b/, /\btalvez\b/, /\bpode ser que\b/, /\bminha hipotese\b/, /\bhipotese e\b/,
+    /\bprecisa(mos)? validar\b/, /\bvalidar se\b/, /\bnao tenho certeza\b/, /\baparentemente\b/,
+    /\bparece que\b/, /\bsuspeito que\b/, /\bimagino que\b/,
+  ]},
+  { cat: 'likely_action', res: [
+    /\bproximo passo\b/, /\bproxima acao\b/, /\bpreciso fazer\b/, /\btemos que fazer\b/,
+    /\bcriar (uma )?tarefa\b/, /\banota[r]? que\b/, /\bto-?do\b/,
+  ]},
 ];
+
+// Hints de captura por categoria — quais arquivos canônicos o agente deve atualizar.
+const CAPTURE_HINTS = {
+  likely_decision: 'DECISION_LOG.md + ADR (se dói reverter) + STATE.md + NEXT_ACTIONS.md (se gera ação) + HANDOFF.md + CONTEXT_LEDGER.md',
+  likely_hypothesis: 'HYPOTHESES.md (com Status) + STATE.md + NEXT_ACTIONS/Open Questions (se precisa validar)',
+  likely_evidence: 'RESEARCH_INDEX.md (com fonte) + ligar à hipótese/decisão + STATE.md (se muda o entendimento)',
+  likely_direction_change: 'CHECK DRIFT contra decisões vigentes; se substitui: novo ADR + antiga superseded + DECISION_LOG.md + STATE.md + NEXT_ACTIONS.md + DRIFT_LOG.md',
+  likely_action: 'NEXT_ACTIONS.md / EXECUTION_PLAN.md',
+  likely_exploratory: 'nada obrigatório; registre dúvida/hipótese se surgir algo novo relevante (pode virar IDEAS.md)',
+};
 
 function normalizeText(s) {
   return (s == null ? '' : String(s)).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -181,27 +214,34 @@ function summarize(s) {
   return one.length > 80 ? one.slice(0, 77) + '...' : one;
 }
 
-// Classifica heuristicamente se o prompt exige atualização de estado.
+function isQuestion(norm) {
+  if (/\?\s*$/.test(norm)) return true;
+  return /^(quais|qual|como|o que|que |quando|onde|por que|porque|quem|sera que)\b/.test(norm.trim());
+}
+
+// Classifica heuristicamente o input (AUTO CAPTURE MODE): tipo provável + se exige registro.
 function classifyPrompt(prompt) {
   const norm = normalizeText(prompt);
   if (!norm.trim()) {
-    return { strategic_likely: false, requires_update: false, reason: 'prompt vazio' };
+    return { suggestion: 'likely_exploratory', requires_update: false, reason: 'prompt vazio', signals: [] };
   }
   const matched = [];
-  for (const sig of STRATEGIC_SIGNALS) {
-    if (sig.re.test(norm)) matched.push(sig.label);
+  for (const rule of CAPTURE_RULES) {
+    if (rule.res.some(re => re.test(norm))) matched.push(rule.cat);
   }
   if (matched.length) {
     return {
-      strategic_likely: true,
+      suggestion: matched[0], // CAPTURE_RULES já está em ordem de prioridade
       requires_update: true,
-      reason: 'sinais estratégicos: ' + matched.slice(0, 5).join(', '),
+      reason: 'sinais de captura: ' + matched.join(', '),
+      signals: matched,
     };
   }
   return {
-    strategic_likely: false,
+    suggestion: 'likely_exploratory',
     requires_update: false,
-    reason: 'sem sinais estratégicos (provável pergunta exploratória ou comando técnico)',
+    reason: isQuestion(norm) ? 'pergunta exploratória' : 'sem sinais de captura (provável exploração/comando técnico)',
+    signals: ['likely_exploratory'],
   };
 }
 
@@ -218,7 +258,9 @@ function recordTurn(root, prompt) {
     timestamp_ms: now.getTime(),
     prompt_hash: shortHash(prompt || ''),
     prompt_summary: summarize(prompt || ''),
-    strategic_likely: c.strategic_likely,
+    suggestion: c.suggestion,           // likely_decision | likely_hypothesis | likely_evidence | likely_direction_change | likely_action | likely_exploratory
+    signals: c.signals,
+    strategic_likely: c.requires_update, // mantido por compatibilidade
     reason: c.reason,
     requires_update: c.requires_update,
   };

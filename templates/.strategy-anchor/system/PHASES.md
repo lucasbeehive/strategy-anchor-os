@@ -4,6 +4,8 @@
 
 IDs válidos de fase: `0,1,2,3,4,5,6,7,8,9,10`. O validador (anchor-doctor) rejeita qualquer fase fora dessa lista (fail-closed).
 
+> **AUTO CAPTURE MODE:** os slash commands citados em cada fase ("Override opcional") são apenas atalhos manuais. No uso normal, o agente captura e registra automaticamente a partir da conversa — você não precisa rodá-los.
+
 ---
 
 ## Fase 0 — Intake
@@ -13,7 +15,7 @@ IDs válidos de fase: `0,1,2,3,4,5,6,7,8,9,10`. O validador (anchor-doctor) reje
 - **Arquivos obrigatórios:** `state/STATE.md`, `state/CONTEXT_LEDGER.md`.
 - **Critério de avanço:** problema central e restrições escritos; ninguém confunde "o que é" com "o que vamos decidir".
 - **Erro comum:** já começar a opinar/decidir sem registrar o problema.
-- **Comando recomendado:** `/anchor-load` depois `/anchor-status`.
+- **Override opcional (auto-capture cobre o normal):** `/anchor-load` depois `/anchor-status`.
 - **Subagente recomendado:** nenhum (curto).
 
 ## Fase 1 — Context Loading
@@ -23,7 +25,7 @@ IDs válidos de fase: `0,1,2,3,4,5,6,7,8,9,10`. O validador (anchor-doctor) reje
 - **Arquivos obrigatórios:** todos os de `state/`, `decisions/`, `hypotheses/`, `execution/`, `handoffs/`.
 - **Critério de avanço:** o sistema consegue responder "onde estamos" só pelos arquivos.
 - **Erro comum:** responder de memória/conversa em vez de ler os arquivos.
-- **Comando recomendado:** `/anchor-load`.
+- **Override opcional (auto-capture cobre o normal):** `/anchor-load`.
 - **Subagente recomendado:** nenhum.
 
 ## Fase 2 — Discovery
@@ -33,7 +35,7 @@ IDs válidos de fase: `0,1,2,3,4,5,6,7,8,9,10`. O validador (anchor-doctor) reje
 - **Arquivos obrigatórios:** `state/STATE.md`, `hypotheses/HYPOTHESES.md` (premissas viram hipóteses), `research/RESEARCH_INDEX.md` (lacunas a pesquisar).
 - **Critério de avanço:** as perguntas certas estão escritas; premissas registradas como hipóteses (não como verdade).
 - **Erro comum:** tratar premissa como fato; pular direto para solução.
-- **Comando recomendado:** `/anchor-hypo` para registrar premissas.
+- **Override opcional (auto-capture cobre o normal):** `/anchor-hypo` para registrar premissas.
 - **Subagente recomendado:** `Explore`/`general-purpose` para levantar contexto interno.
 
 ## Fase 3 — Brainstorm
@@ -53,7 +55,7 @@ IDs válidos de fase: `0,1,2,3,4,5,6,7,8,9,10`. O validador (anchor-doctor) reje
 - **Arquivos obrigatórios:** `research/RESEARCH_INDEX.md`.
 - **Critério de avanço:** hipóteses críticas têm evidência (a favor ou contra) registrada com fonte.
 - **Erro comum:** pesquisa infinita; evidência sem fonte; não atualizar a hipótese após a evidência.
-- **Comando recomendado:** `/anchor-research`.
+- **Override opcional (auto-capture cobre o normal):** `/anchor-research`.
 - **Subagente recomendado:** subagentes Perplexity em paralelo (skill `pesquisa-perplexity`).
 
 ## Fase 5 — Hypothesis Mapping
@@ -63,7 +65,7 @@ IDs válidos de fase: `0,1,2,3,4,5,6,7,8,9,10`. O validador (anchor-doctor) reje
 - **Arquivos obrigatórios:** `hypotheses/RULES.md`, `hypotheses/HYPOTHESES.md`, `hypotheses/REJECTED.md`.
 - **Critério de avanço:** cada hipótese crítica tem status (aberta/em teste/confirmada/rejeitada) e evidência ligada.
 - **Erro comum:** promover hipótese a decisão sem ADR; apagar hipótese rejeitada.
-- **Comando recomendado:** `/anchor-hypo`.
+- **Override opcional (auto-capture cobre o normal):** `/anchor-hypo`.
 - **Subagente recomendado:** Hypothesis Auditor (na validação).
 
 ## Fase 6 — Strategic Options
@@ -73,7 +75,7 @@ IDs válidos de fase: `0,1,2,3,4,5,6,7,8,9,10`. O validador (anchor-doctor) reje
 - **Arquivos obrigatórios:** `state/STATE.md`.
 - **Critério de avanço:** existem opções comparáveis, não uma só pré-decidida.
 - **Erro comum:** apresentar uma única opção disfarçada de análise.
-- **Comando recomendado:** `/anchor-status` para checar base antes de optar.
+- **Override opcional (auto-capture cobre o normal):** `/anchor-status` para checar base antes de optar.
 - **Subagente recomendado:** `general-purpose` para steelman de cada opção.
 
 ## Fase 7 — Decision
@@ -83,7 +85,7 @@ IDs válidos de fase: `0,1,2,3,4,5,6,7,8,9,10`. O validador (anchor-doctor) reje
 - **Arquivos obrigatórios:** `decisions/DECISION_LOG.md`, `decisions/adr/<arquivo>`.
 - **Critério de avanço:** decisão tem ADR com contexto, alternativas, consequências, status `accepted`.
 - **Erro comum:** decidir na conversa sem ADR; editar ADR aceito em vez de criar superseded.
-- **Comando recomendado:** `/anchor-decide`.
+- **Override opcional (auto-capture cobre o normal):** `/anchor-decide`.
 - **Subagente recomendado:** Decision Log Auditor (na validação).
 
 ## Fase 8 — Execution Plan
@@ -93,7 +95,7 @@ IDs válidos de fase: `0,1,2,3,4,5,6,7,8,9,10`. O validador (anchor-doctor) reje
 - **Arquivos obrigatórios:** `execution/EXECUTION_PLAN.md`, `execution/NEXT_ACTIONS.md`.
 - **Critério de avanço:** próximo passo concreto e dono definido.
 - **Erro comum:** plano vago; NEXT_ACTIONS vazio.
-- **Comando recomendado:** `/anchor-phase` para mover; editar NEXT_ACTIONS.
+- **Override opcional (auto-capture cobre o normal):** `/anchor-phase` para mover; editar NEXT_ACTIONS.
 - **Subagente recomendado:** nenhum.
 
 ## Fase 9 — Audit
@@ -103,7 +105,7 @@ IDs válidos de fase: `0,1,2,3,4,5,6,7,8,9,10`. O validador (anchor-doctor) reje
 - **Arquivos obrigatórios:** `audits/AUDIT_LOG.md`.
 - **Critério de avanço:** anchor-doctor passa; nenhuma contradição aberta.
 - **Erro comum:** pular auditoria; ignorar drift detectado.
-- **Comando recomendado:** `/anchor-status`.
+- **Override opcional (auto-capture cobre o normal):** `/anchor-status`.
 - **Subagente recomendado:** os 10 auditores (ver VALIDATION_PROTOCOL).
 
 ## Fase 10 — Handoff / Resume
@@ -113,7 +115,7 @@ IDs válidos de fase: `0,1,2,3,4,5,6,7,8,9,10`. O validador (anchor-doctor) reje
 - **Arquivos obrigatórios:** `handoffs/HANDOFF.md`, `state/STATE.md`.
 - **Critério de avanço:** uma sessão nova consegue responder onde estamos só lendo os arquivos.
 - **Erro comum:** fechar sem atualizar handoff; confiar no auto-compact.
-- **Comando recomendado:** `/anchor-handoff`.
+- **Override opcional (auto-capture cobre o normal):** `/anchor-handoff`.
 - **Subagente recomendado:** nenhum.
 
 ---

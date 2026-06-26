@@ -1,6 +1,8 @@
 # ANCHOR LOOP — o loop obrigatório por prompt estratégico
 
 > A cada prompt estratégico do usuário, o agente roda este loop ANTES de responder. Inputs triviais (reformatar, resumir) estão isentos.
+>
+> **AUTO CAPTURE MODE:** quem roda este loop é VOCÊ (Claude), automaticamente, a partir da conversa natural. O usuário NÃO precisa lembrar de slash command nenhum — detecte o tipo do input e registre sozinho. Os slash commands (`/anchor-decide`, `/anchor-hypo`...) são só overrides manuais para forçar/ajustar um registro.
 
 ## 1. LOAD — ler obrigatoriamente
 

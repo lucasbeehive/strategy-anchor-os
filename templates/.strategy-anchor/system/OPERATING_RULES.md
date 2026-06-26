@@ -5,7 +5,7 @@
 ## Regras de verdade e fonte
 
 1. A conversa NÃO é fonte da verdade. Os arquivos canônicos são. Se a conversa e o arquivo divergem, o arquivo vence (ou você corrige o arquivo de propósito e registra).
-2. Antes de responder a um prompt estratégico, o agente DEVE rodar o ANCHOR LOOP (LOAD/CLASSIFY/CHECK DRIFT/UPDATE/RESPOND/CHECKPOINT).
+2. Antes de responder a um prompt estratégico, o agente DEVE rodar o ANCHOR LOOP (LOAD/CLASSIFY/CHECK DRIFT/UPDATE/RESPOND/CHECKPOINT) — automaticamente, a partir da conversa natural (AUTO CAPTURE MODE), sem depender de slash command do usuário.
 3. O agente só responde depois de atualizar os arquivos certos OU justificar explicitamente por que nenhum precisou mudar.
 
 ## Regras de decisão
@@ -67,3 +67,9 @@
 
 29. Registro é obrigatório, mas conciso. ADR cabe em 1 página. Hipótese cabe em poucas linhas. STATE é um snapshot, não um relatório. Se o registro está virando trabalho maior que a decisão, simplifique o registro, não abandone a regra.
 30. Para input trivial e não-estratégico (ex: "reformata isso", "resume esse parágrafo"), o loop completo não é obrigatório. O loop é para inputs estratégicos: contexto novo, decisão, hipótese, evidência, mudança de direção. Se a heurística do gate marcar como estratégico um turno que de fato não exige mudança, `/anchor-nochange` é a válvula honesta — não force registro vazio só para satisfazer a máquina.
+
+## AUTO CAPTURE MODE (o fluxo padrão)
+
+31. **A captura é automática, não manual.** O usuário conversa em linguagem natural; o AGENTE detecta o tipo do input (decisão / hipótese / evidência / mudança de direção / ação) e registra nos arquivos certos sozinho. O usuário NÃO precisa lembrar de slash command. Nunca instrua o usuário a rodar `/anchor-decide`, `/anchor-hypo` etc. como condição para registrar — isso é trabalho do agente.
+32. **Slash commands são overrides manuais / emergência**, não o caminho normal. `/anchor-decide` força uma decisão explícita; `/anchor-hypo` força/ajusta uma hipótese; `/anchor-nochange` libera o gate num turno legitimamente exploratório. Nenhum é obrigatório no uso diário.
+33. **Ambiguidade não trava o fluxo.** Se não dá pra saber se é decisão ou hipótese, o agente registra como hipótese "a validar" OU faz UMA pergunta curta ("Registro como decisão vigente ou como hipótese a validar?"). Não submeta o usuário a um interrogatório longo antes de responder.

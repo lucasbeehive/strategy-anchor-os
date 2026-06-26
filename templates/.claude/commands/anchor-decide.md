@@ -5,7 +5,9 @@ argument-hint: <título curto da decisão>
 
 Registrar a decisão: "$ARGUMENTS"
 
-Faça TODOS os passos (uma decisão sem registro não existe):
+> Este comando é um **override manual / atalho de emergência**. No uso normal você NÃO precisa rodá-lo: o AUTO CAPTURE MODE já detecta decisões claras na conversa natural e registra sozinho. Use `/anchor-decide` só para FORÇAR o registro explícito de uma decisão (ex.: quando quer garantir o ADR agora, ou o auto-capture classificou como hipótese e você quer promover a decisão).
+
+Faça TODOS os passos abaixo:
 
 1. Determine o próximo id `D-<n>` olhando `.strategy-anchor/decisions/DECISION_LOG.md`.
 2. Crie `.strategy-anchor/decisions/adr/ADR-<n>.md` usando `.strategy-anchor/templates/ADR_TEMPLATE.md`. Preencha contexto, decisão, alternativas consideradas, consequências e evidências (cite research R-n / hipóteses H-n que sustentam). Status: `accepted` (ou `proposed` se ainda não decidida).

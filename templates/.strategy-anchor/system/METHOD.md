@@ -15,6 +15,7 @@ Em projetos longos com IA, a conversa não segura contexto: a IA esquece decisõ
 
 ## Como funciona (resumo)
 
+- **AUTO CAPTURE MODE é o fluxo padrão:** o usuário conversa em linguagem natural e o agente detecta e registra decisões, hipóteses, evidências, mudanças de direção e ações sozinho — sem o usuário precisar lembrar de slash command. Os comandos `/anchor-*` são apenas overrides manuais / emergência.
 - A cada prompt estratégico, roda o **ANCHOR LOOP** (ver `ANCHOR_LOOP.md`): LOAD, CLASSIFY, CHECK DRIFT, UPDATE, RESPOND, CHECKPOINT.
 - O trabalho avança por **FASES** (ver `PHASES.md`): Intake -> Context Loading -> Discovery -> Brainstorm -> Research -> Hypothesis Mapping -> Strategic Options -> Decision -> Execution Plan -> Audit -> Handoff/Resume.
 - As **REGRAS DURAS** (ver `OPERATING_RULES.md`) governam decisões, hipóteses, evidências e mudanças de fase.

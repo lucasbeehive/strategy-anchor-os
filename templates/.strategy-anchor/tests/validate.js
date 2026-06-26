@@ -357,6 +357,58 @@ if (fs.existsSync(ctPath)) {
 }
 
 // ---------------------------------------------------------------------------
+// 14. AUTO CAPTURE MODE: a documentação NÃO pode dizer que slash command é
+//     obrigatório para registro normal. O fluxo padrão é captura automática;
+//     slash commands são apenas overrides manuais / emergência.
+//     FAIL se uma linha junta um /anchor-<comando de registro> com uma pista de
+//     OBRIGAÇÃO e NÃO tem nenhuma pista de EXCEÇÃO (override/opcional/atalho...).
+// ---------------------------------------------------------------------------
+function normAccents(s) {
+  return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+const SLASH_REG_RE = /\/anchor-(decide|hypo|hypothesis|research)\b/;
+const OBLIG_RE = /(obrigat|sempre que|toda decis|toda hipotes|toda evidenc|precisa rodar|precisa usar|deve rodar|deve usar|tem que rodar|tem que usar|exige .*\/anchor|para registrar.*\brode\b|\brode\b.*para registrar|uma decisao sem registro nao existe|\b(use|usar|rode|rodar|via)\b[^.\n]*\/anchor|ato separado[^.\n]*\/anchor)/;
+// exceções: override explícito; negação de obrigatoriedade ("nenhum é obrigatório");
+// ou negação do imperativo ("NUNCA peça para rodar /anchor-...", "não use /anchor-...").
+const EXEMPT_RE = /(override|opcional|apenas|atalho|manual|emergenc|auto.?capture|automat|(nao|nem|nenhum|sem)[^.]*obrigat|(nunca|jamais|nao|sem)[^.\n]*(use|usar|rode|rodar))/;
+
+function gatherDocFiles() {
+  const out = [];
+  // system/*.md
+  const sysDir = path.join(SA, 'system');
+  if (fs.existsSync(sysDir)) {
+    for (const f of fs.readdirSync(sysDir)) if (f.endsWith('.md')) out.push(path.join(sysDir, f));
+  }
+  // ROOT/CLAUDE.md
+  const claudeMd = path.join(ROOT, 'CLAUDE.md');
+  if (fs.existsSync(claudeMd)) out.push(claudeMd);
+  // ROOT/.claude/commands/*.md
+  const cmdDir = path.join(ROOT, '.claude', 'commands');
+  if (fs.existsSync(cmdDir)) {
+    for (const f of fs.readdirSync(cmdDir)) if (f.endsWith('.md')) out.push(path.join(cmdDir, f));
+  }
+  // .strategy-anchor/commands/*.md (tabela de referência, se existir)
+  const saCmdDir = path.join(SA, 'commands');
+  if (fs.existsSync(saCmdDir)) {
+    for (const f of fs.readdirSync(saCmdDir)) if (f.endsWith('.md')) out.push(path.join(saCmdDir, f));
+  }
+  return out;
+}
+for (const fp of gatherDocFiles()) {
+  let txt = null;
+  try { txt = fs.readFileSync(fp, 'utf8'); } catch (e) { continue; }
+  const linesArr = txt.split(/\r?\n/);
+  for (let i = 0; i < linesArr.length; i++) {
+    const norm = normAccents(linesArr[i]);
+    if (SLASH_REG_RE.test(norm) && OBLIG_RE.test(norm) && !EXEMPT_RE.test(norm)) {
+      const rel = path.relative(ROOT, fp).replace(/\\/g, '/');
+      fail('AUTO CAPTURE: ' + rel + ':' + (i + 1) + ' sugere que slash command é OBRIGATÓRIO para registro. ' +
+        'Reescreva como override manual (ex.: "Use /anchor-decide apenas como override; decisões claras são capturadas pelo Auto Capture Mode").');
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Relatório
 // ---------------------------------------------------------------------------
 const result = {

@@ -57,6 +57,19 @@ Nova trava determinística de disciplina por turno (o anchor-doctor valida estad
 
 Não quebra o instalador: os arquivos novos entram pelo walk normal; nenhum hook do usuário é sobrescrito; reinstalar continua idempotente.
 
+## Iteração 3 — AUTO CAPTURE MODE (2026-06-25)
+O usuário (não-técnico) não quer operar o método via slash command ("vou esquecer"). O fluxo principal passa a ser captura automática: o agente detecta na conversa natural se é decisão / hipótese / evidência / mudança de direção / ação e registra nos arquivos certos sozinho. Slash commands viram overrides manuais / emergência.
+
+- `hooks/_lib.js`: substituído `classifyPrompt` por classificador baseado em categorias (`CAPTURE_RULES` em ordem de prioridade: direction_change > decision > evidence > hypothesis > action). Palavras de TÓPICO (produto/marketing/estratégia) NÃO disparam mais o gate sozinhas — só frases de INTENÇÃO. `recordTurn` grava `suggestion`/`signals`/`requires_update`. `buildContext` injeta o bloco "AUTO CAPTURE MODE" com a sugestão heurística do turno e o mapa de arquivos-alvo (`CAPTURE_HINTS`).
+- `hooks/user_prompt_submit.js`: passa `captureSuggestion` (a sugestão do turno) para o contexto injetado.
+- `hooks/stop.js`: mensagem do gate reescrita para falar com o CLAUDE (não com o usuário): "Você (Claude) deve retomar a resposta e atualizar automaticamente os arquivos canônicos apropriados (AUTO CAPTURE MODE). Não peça para o usuário rodar comando manual."
+- `tests/validate.js` (seção 14, nova): doc-obligation check — FAIL-CLOSED se uma doc (system/*.md, CLAUDE.md, .claude/commands/*.md, .strategy-anchor/commands/*.md) disser, por linha, que um slash command de registro (`/anchor-decide|hypo|hypothesis|research`) é OBRIGATÓRIO (inclui imperativos "use/rode /anchor-…") SEM contexto de override/opcional/atalho/manual. Trata negações ("nenhum é obrigatório", "NUNCA peça para rodar") como exceção.
+- `tests/test_auto_capture.js` (novo): 4 casos do classificador (decisão/hipótese/mudança-de-direção/exploratória) + doc-check positivo (docs reais passam) e negativo (doc obrigando comando → exit 2).
+- Docs reescritas para auto-capture-first: `CLAUDE.md` (bloco AUTO CAPTURE MODE como fluxo padrão + gatilhos), `system/{METHOD,ANCHOR_LOOP,OPERATING_RULES (regras 31-33),PHASES}.md`, `README.md`, e `.claude/commands/{anchor-decide,anchor-hypo,anchor-research}.md` + `.strategy-anchor/commands/README.md` (todos marcados como override opcional).
+- Codex review (read-only) focado em "ainda depende de lembrar slash command?": apontou 3 vazamentos (anchor-research.md, anchor-hypo.md, CLAUDE.md fim-de-sessão) — todos reescritos; seção 14 ampliada para pegar imperativos "use/rode /anchor-…".
+
+Revalidação iteração 3 (tudo verde): template doctor exit 0; instalação limpa exit 0; `test_turn_gate.js` 2 PASS; `test_auto_capture.js` 7 PASS; UserPromptSubmit injeta AUTO CAPTURE + sugestão e grava `current_turn.json` corretamente.
+
 ## Revalidação (tudo verde)
 - `validate.js` no template: **exit 0**.
 - Instalação limpa nova: **exit 0**, validador embarcado idêntico ao template.

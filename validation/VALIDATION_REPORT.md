@@ -3,9 +3,20 @@
 **Data:** 2026-06-26
 **Iteração:** 1 (build → validação multiagente → correções → revalidação).
 **Iteração:** 2 (2026-06-25 — adição do Turn Update Gate, revalidado).
+**Iteração:** 3 (2026-06-25 — AUTO CAPTURE MODE, revalidado).
 
 ## Resultado
 **PASS.** Pronto para versionar no GitHub.
+
+## Iteração 3 — AUTO CAPTURE MODE (2026-06-25)
+O fluxo padrão deixa de depender de o usuário lembrar slash command. O agente detecta na conversa natural (decisão/hipótese/evidência/mudança de direção/ação) e registra nos arquivos canônicos sozinho; os comandos `/anchor-*` viram overrides manuais.
+- `UserPromptSubmit` injeta o bloco AUTO CAPTURE MODE + sugestão heurística do turno e grava `runtime/current_turn.json` com `suggestion`/`requires_update`.
+- `Stop` (Turn Update Gate) agora fala com o Claude: retome e atualize os arquivos automaticamente, sem pedir comando manual ao usuário.
+- `validate.js` seção 14: doc-obligation check fail-closed — nenhuma doc pode dizer que slash command de registro é obrigatório (sem contexto de override).
+- `tests/test_auto_capture.js`: 4 casos do classificador + doc-check positivo/negativo (7 PASS).
+- Codex review (read-only) "ainda depende de lembrar slash command?": 3 vazamentos apontados e corrigidos; seção 14 ampliada para imperativos "use/rode /anchor-…".
+
+Revalidação iteração 3 (tudo verde): template doctor exit 0; instalação limpa exit 0; `test_turn_gate.js` 2 PASS; `test_auto_capture.js` 7 PASS.
 
 ## Iteração 2 — Turn Update Gate (2026-06-25)
 Trava determinística de DISCIPLINA POR TURNO, complementar ao anchor-doctor (que valida ESTADO).
