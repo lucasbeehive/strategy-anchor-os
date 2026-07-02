@@ -385,6 +385,13 @@ function anyCanonUpdatedAfter(root, sinceMs) {
 
 // Quantas vezes o Stop hook re-bloqueia (exit 2) pedindo o receipt antes de
 // declarar BREACH. Limite -> evita loop infinito; sem fingir sucesso ao esgotar.
+// Semântica exata (stop.js usa `attempts < MAX_RECOVERY`): com MAX_RECOVERY=2,
+// o Stop bloqueia nas tentativas 0 e 1 (2 bloqueios no total); na 3ª parada sem
+// receipt, grava BREACH e para explicitamente ({"continue": false}).
+// Margem de segurança: o próprio Claude Code ignora um Stop hook que bloqueia
+// muitas vezes seguidas sem progresso (docs oficiais: ~8), então MAX_RECOVERY
+// precisa ficar BEM abaixo disso — o BREACH nos arquivos é a trava durável,
+// não o bloqueio do hook.
 const MAX_RECOVERY = 2;
 
 // Arquivos onde um Turn Receipt é aceito como prova (append-only).
